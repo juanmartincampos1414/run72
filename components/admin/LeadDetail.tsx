@@ -11,6 +11,7 @@ import {
   saldoState,
 } from "@/lib/sla";
 import { SlaBar } from "./SlaBar";
+import DemoPanel from "./DemoPanel";
 import { DELIVERY_FIELDS, resolveDeliveryDoc, type DeliveryDoc } from "@/lib/delivery";
 import { PIPELINE_STAGES, LEAD_SOURCES, type Lead, type ProjectPreview } from "@/lib/types";
 
@@ -207,6 +208,12 @@ export function LeadDetail({ leadId }: { leadId: string }) {
                 <p className="text-sm leading-relaxed text-muted">{lead.conversation_summary}</p>
               </Panel>
             )}
+            <Panel
+              title="Demo en vivo del cliente"
+              hint="La plataforma de demostración que le mostramos al cliente (montada en run72.app/projects/…). Toda la info de negocio queda acá, y con el toggle prendés/apagás si el cliente la puede ver."
+            >
+              <DemoPanel leadId={leadId} />
+            </Panel>
             <Panel
               title="Sumar contexto (WhatsApp / audios)"
               hint="Todo lo que el cliente va contando por WhatsApp (audios o conversaciones) se suma a la oportunidad. RUN lo resume y lo usa en la propuesta y el diagnóstico."
