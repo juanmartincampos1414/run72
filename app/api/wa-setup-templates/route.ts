@@ -62,19 +62,41 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "faltan WHATSAPP_TOKEN / WHATSAPP_PHONE_ID" }, { status: 503 });
   }
 
-  // 1) Autodetectar la WABA del número actual.
-  const waRes = await fetch(`${GRAPH}/${phoneId}?fields=whatsapp_business_account{id,name}`, {
-    headers: { Authorization: `Bearer ${token}` },
-  });
-  const waJson = (await waRes.json().catch(() => ({}))) as {
-    whatsapp_business_account?: { id?: string; name?: string };
-    error?: { message?: string; error_user_msg?: string };
+  const auth = { Authorization: `Bearer ${token}` };
+
+  // 1) Candidatas: WABAs a las que el token tiene acceso (granular_scopes del debug_token).
+  const dbg = (await (await fetch(`${GRAPH}/debug_token?input_token=${token}&access_token=${token}`)).json().catch(() => ({}))) as {
+    data?: { granular_scopes?: { scope?: string; target_ids?: string[] }[] };
   };
-  const wabaId = waJson.whatsapp_business_account?.id;
-  const wabaName = waJson.whatsapp_business_account?.name;
+  const candidatas = Array.from(
+    new Set(
+      (dbg.data?.granular_scopes ?? [])
+        .filter((s) => /whatsapp_business_(management|messaging)/.test(s.scope ?? ""))
+        .flatMap((s) => s.target_ids ?? []),
+    ),
+  );
+
+  // 2) Elegir la WABA que contiene el número (match por phone_id); si hay una sola, usarla.
+  let wabaId: string | undefined;
+  let wabaName: string | undefined;
+  const debugWabas: unknown[] = [];
+  for (const cand of candidatas) {
+    const info = (await (await fetch(`${GRAPH}/${cand}?fields=name,phone_numbers{id,display_phone_number}`, { headers: auth })).json().catch(() => ({}))) as {
+      name?: string;
+      phone_numbers?: { data?: { id?: string }[] };
+    };
+    const nums = info.phone_numbers?.data ?? [];
+    debugWabas.push({ id: cand, name: info.name, phones: nums.map((n) => n.id) });
+    if (nums.some((n) => n.id === phoneId)) {
+      wabaId = cand;
+      wabaName = info.name;
+      break;
+    }
+  }
+  if (!wabaId && candidatas.length === 1) wabaId = candidatas[0];
   if (!wabaId) {
     return NextResponse.json(
-      { error: "no pude detectar la WABA del número", detail: waJson.error?.error_user_msg || waJson.error?.message || waJson },
+      { error: "no pude identificar la WABA del número", candidatas, debugWabas, scopes: dbg.data?.granular_scopes },
       { status: 502 },
     );
   }
