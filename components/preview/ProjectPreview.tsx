@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { motion } from "framer-motion";
 import { Logo } from "../Logo";
-import { HeroVisual } from "./HeroVisual";
+import { HeroVisual, type HeroVariant } from "./HeroVisual";
 import { CheckIcon, BoltIcon, MailIcon } from "../icons";
 import { cn } from "@/lib/cn";
 import { SITE } from "@/lib/content";
@@ -47,6 +47,7 @@ type Brand = {
   primary?: string; // acento principal (links, kickers) → --color-brand-cyan
   mid?: string; //                                       → --color-brand-blue
   accent?: string; //                                    → --color-brand-violet
+  heroVariant?: HeroVariant; // efecto animado del hero por rubro (default "ecg" / salud)
 };
 
 /** Convierte "#eb5e21" a "235,94,33" para usar en rgba() del hero/glow. */
@@ -199,8 +200,14 @@ export function ProjectPreview({ leadId }: { leadId: string }) {
           <>
             {/* HERO */}
             <section className="relative overflow-hidden border-b border-line bg-ink">
-              {/* Visual animado médico (ECG / pulso) en la paleta del cliente */}
-              <HeroVisual seed={heroSeed} palette={heroPalette} className="absolute inset-0 h-full w-full opacity-95" />
+              {/* Visual animado del rubro (ECG salud / knight's tour ajedrez / …)
+                  en la paleta del cliente. Se elige con leads.brand.heroVariant. */}
+              <HeroVisual
+                seed={heroSeed}
+                palette={heroPalette}
+                variant={brand?.heroVariant ?? "ecg"}
+                className="absolute inset-0 h-full w-full opacity-95"
+              />
               {/* Glow de marca para dar profundidad */}
               <div
                 className="pointer-events-none absolute -right-20 top-1/2 h-[520px] w-[520px] -translate-y-1/2 rounded-full opacity-50 blur-3xl"
