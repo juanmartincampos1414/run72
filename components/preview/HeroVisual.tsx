@@ -300,12 +300,29 @@ const chessPainter: HeroPainter = ({ ctx, w, h, colors, seed }) => {
     ctx.lineTo(hopX, hopY);
     ctx.stroke();
 
-    // El caballo: punto brillante con halo.
-    ctx.shadowBlur = 26;
+    // Halo del caballo (resplandor suave debajo de la figura).
+    ctx.shadowBlur = 28;
+    ctx.globalAlpha = 0.2;
     ctx.fillStyle = `rgba(${r},${g},${b},1)`;
     ctx.beginPath();
-    ctx.arc(hopX, hopY, 3.4, 0, Math.PI * 2);
+    ctx.arc(hopX, hopY, cell * 0.34, 0, Math.PI * 2);
     ctx.fill();
+    ctx.globalAlpha = 1;
+
+    // LA FIGURA DEL CABALLO (glifo ♞), bien visible: pasada con color de marca
+    // + glow, y un núcleo claro encima para que lea como una pieza iluminada.
+    ctx.globalCompositeOperation = "source-over";
+    const gsz = cell * 0.66;
+    ctx.font = `600 ${gsz}px Georgia, "Times New Roman", serif`;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.shadowColor = `rgba(${r},${g},${b},0.95)`;
+    ctx.shadowBlur = 22;
+    ctx.fillStyle = `rgba(${r},${g},${b},1)`;
+    ctx.fillText("♞", hopX, hopY);
+    ctx.shadowBlur = 6;
+    ctx.fillStyle = "rgba(255,250,240,0.95)";
+    ctx.fillText("♞", hopX, hopY);
 
     ctx.shadowBlur = 0;
     ctx.globalCompositeOperation = "source-over";
