@@ -64,6 +64,19 @@ export async function POST(req: Request) {
 
   const auth = { Authorization: `Bearer ${token}` };
 
+  // 0) Override explícito: ?waba=<ID> (lo más confiable).
+  const override = new URL(req.url).searchParams.get("waba")?.trim();
+  if (override) {
+    const info = (await (await fetch(`${GRAPH}/${override}?fields=name`, { headers: auth })).json().catch(() => ({}))) as {
+      name?: string;
+      error?: { message?: string; error_user_msg?: string };
+    };
+    if (info.error) {
+      return NextResponse.json({ error: "no pude acceder a esa WABA", detail: info.error.error_user_msg || info.error.message }, { status: 502 });
+    }
+    return await crear(override, info.name, token);
+  }
+
   // 1) Candidatas: WABAs a las que el token tiene acceso (granular_scopes del debug_token).
   const dbg = (await (await fetch(`${GRAPH}/debug_token?input_token=${token}&access_token=${token}`)).json().catch(() => ({}))) as {
     data?: { granular_scopes?: { scope?: string; target_ids?: string[] }[] };
@@ -101,7 +114,11 @@ export async function POST(req: Request) {
     );
   }
 
-  // 2) Crear cada plantilla. Si ya existe, Meta devuelve error y lo reportamos.
+  return await crear(wabaId, wabaName, token);
+}
+
+/** Crea las plantillas en la WABA dada y devuelve el resultado por plantilla. */
+async function crear(wabaId: string, wabaName: string | undefined, token: string) {
   const results: unknown[] = [];
   for (const t of TEMPLATES) {
     const r = await fetch(`${GRAPH}/${wabaId}/message_templates`, {
@@ -124,6 +141,5 @@ export async function POST(req: Request) {
       error: j.error?.error_user_msg || j.error?.message,
     });
   }
-
   return NextResponse.json({ wabaId, wabaName, results });
 }
