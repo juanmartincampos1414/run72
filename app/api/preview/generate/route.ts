@@ -50,6 +50,26 @@ export async function POST(req: Request) {
     brand: (lead.brand as Record<string, unknown>) ?? null,
   };
 
+  // Demo funcional vinculada al lead (tabla lead_demos). Solo se expone si está PRENDIDA
+  // desde la ficha; el link es siempre interno (/projects/<slug>), donde el middleware
+  // vuelve a chequear `enabled`. Fail-soft: ante error (p. ej. tabla inexistente), sin demo.
+  let demo: { slug: string; title: string | null; tagline: string | null; url: string } | null = null;
+  try {
+    const { data } = await supabase
+      .from("lead_demos")
+      .select("slug, title, tagline")
+      .eq("lead_id", lead.id as string)
+      .eq("enabled", true)
+      .order("updated_at", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    if (data?.slug) {
+      demo = { slug: data.slug, title: data.title, tagline: data.tagline, url: `/projects/${encodeURIComponent(data.slug)}` };
+    }
+  } catch {
+    demo = null;
+  }
+
   let preview: ProjectPreview | null = null;
   if (typeof lead.preview_text === "string" && lead.preview_text) {
     try {
@@ -60,5 +80,5 @@ export async function POST(req: Request) {
     }
   }
 
-  return NextResponse.json({ preview, ...meta });
+  return NextResponse.json({ preview, demo, ...meta });
 }

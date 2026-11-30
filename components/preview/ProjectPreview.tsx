@@ -40,6 +40,9 @@ type Proposal = {
   draft?: string;
 };
 
+/** Demo funcional del proyecto (lead_demos), solo si está prendida desde el panel. */
+type Demo = { slug: string; title: string | null; tagline: string | null; url: string };
+
 /** Marca del cliente para tematizar la propuesta (colores + logo). Opcional. */
 type Brand = {
   name?: string;
@@ -64,6 +67,7 @@ export function ProjectPreview({ leadId }: { leadId: string }) {
   const [proposal, setProposal] = useState<Proposal | null>(null);
   const [clientName, setClientName] = useState<string | null>(null);
   const [brand, setBrand] = useState<Brand | null>(null);
+  const [demo, setDemo] = useState<Demo | null>(null);
   const [rating, setRating] = useState<number | null>(null);
   const [comments, setComments] = useState("");
   const [saved, setSaved] = useState(false);
@@ -82,6 +86,7 @@ export function ProjectPreview({ leadId }: { leadId: string }) {
         if (data.proposal) setProposal(data.proposal as Proposal);
         if (data.name) setClientName(data.name as string);
         if (data.brand) setBrand(data.brand as Brand);
+        if (data.demo) setDemo(data.demo as Demo);
         if (data.preview) setPreview(data.preview as Preview);
         if (data.proposal || data.preview) setState("ready");
         else setState("error");
@@ -233,6 +238,21 @@ export function ProjectPreview({ leadId }: { leadId: string }) {
                   </h1>
                   {proposal.summary && (
                     <p className="mt-6 max-w-2xl text-pretty text-lg leading-relaxed text-muted">{proposal.summary}</p>
+                  )}
+                  {demo && (
+                    <div className="mt-8 flex flex-wrap items-center gap-x-4 gap-y-2">
+                      <a
+                        href={demo.url}
+                        target="_blank"
+                        rel="noopener"
+                        className="inline-flex items-center gap-2 rounded-full bg-brand-cyan px-5 py-2.5 text-sm font-semibold text-ink transition-opacity hover:opacity-90"
+                      >
+                        Ver la demo funcionando <span aria-hidden>→</span>
+                      </a>
+                      <span className="text-sm text-faint">
+                        {demo.title ? `${demo.title} · ` : ""}Entorno de demostración con datos ficticios.
+                      </span>
+                    </div>
                   )}
                 </motion.div>
               </div>
