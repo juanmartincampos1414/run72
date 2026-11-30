@@ -2,6 +2,9 @@ import type { NextConfig } from "next";
 
 // URL del deploy de cada demo (zona). Se puede sobrescribir con una env en Vercel.
 const IPROT_ZONE_URL = process.env.IPROT_ZONE_URL ?? "https://iprot-demo.vercel.app";
+// ScanACAD (Python/FastAPI) no corre en Vercel: se despliega aparte con su Dockerfile
+// (SCANACAD_BASE_PATH=/projects/scanacad). Sin esta env, no hay rewrite y la tarjeta no enlaza.
+const SCANACAD_ZONE_URL = process.env.SCANACAD_ZONE_URL?.replace(/\/$/, "");
 
 const nextConfig: NextConfig = {
   reactStrictMode: true,
@@ -15,6 +18,13 @@ const nextConfig: NextConfig = {
       // IPROT — la zona sirve con basePath /projects/iprot, así que se preserva el prefijo.
       { source: "/projects/iprot", destination: `${IPROT_ZONE_URL}/projects/iprot` },
       { source: "/projects/iprot/:path*", destination: `${IPROT_ZONE_URL}/projects/iprot/:path*` },
+      // ScanACAD — la zona sirve con prefijo /projects/scanacad.
+      ...(SCANACAD_ZONE_URL
+        ? [
+            { source: "/projects/scanacad", destination: `${SCANACAD_ZONE_URL}/projects/scanacad` },
+            { source: "/projects/scanacad/:path*", destination: `${SCANACAD_ZONE_URL}/projects/scanacad/:path*` },
+          ]
+        : []),
       // Para sumar otro proyecto: repetir con su slug y su *_ZONE_URL, y sumar una tarjeta en app/projects/page.tsx.
     ];
   },

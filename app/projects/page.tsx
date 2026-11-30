@@ -10,6 +10,8 @@ type Demo = {
   nombre: string;
   tagline: string;
   estado: "demo" | "en-desarrollo";
+  // false: la tarjeta se muestra sin enlace (la demo todavía no tiene deploy configurado).
+  disponible: boolean;
 };
 
 // Agregá acá cada nuevo proyecto. El slug debe coincidir con el rewrite de next.config.ts.
@@ -19,6 +21,15 @@ const DEMOS: Demo[] = [
     nombre: "IPROT · Salud conectada",
     tagline: "Turnero, portal paciente y medicina laboral para un centro médico.",
     estado: "demo",
+    disponible: true,
+  },
+  {
+    slug: "scanacad",
+    nombre: "ScanACAD · Escaneo a CAD",
+    tagline: "Nubes de puntos de escáner láser a geometría editable en AutoCAD (DXF por capas) con métricas de precisión.",
+    estado: "en-desarrollo",
+    // Se habilita cuando existe el deploy de la zona (ver SCANACAD_ZONE_URL en next.config.ts).
+    disponible: Boolean(process.env.SCANACAD_ZONE_URL),
   },
 ];
 
@@ -47,10 +58,13 @@ export default function ProjectsHub() {
         </p>
 
         <div style={{ display: "grid", gap: "1rem", gridTemplateColumns: "repeat(auto-fill, minmax(280px, 1fr))", marginTop: "2.5rem" }}>
-          {DEMOS.map((d) => (
-            <a
+          {DEMOS.map((d) => {
+            const Card = d.disponible ? "a" : "div";
+            return (
+            <Card
               key={d.slug}
-              href={`/projects/${d.slug}`}
+              href={d.disponible ? `/projects/${d.slug}` : undefined}
+              aria-disabled={d.disponible ? undefined : true}
               style={{
                 display: "block",
                 textDecoration: "none",
@@ -68,11 +82,12 @@ export default function ProjectsHub() {
                 </span>
               </div>
               <p style={{ color: "#9fb2bc", fontSize: "0.9rem", lineHeight: 1.5, margin: 0 }}>{d.tagline}</p>
-              <span style={{ color: "#56e0c5", fontSize: "0.85rem", fontWeight: 600, display: "inline-block", marginTop: "1rem" }}>
-                Abrir demostración →
+              <span style={{ color: d.disponible ? "#56e0c5" : "#7f939d", fontSize: "0.85rem", fontWeight: 600, display: "inline-block", marginTop: "1rem" }}>
+                {d.disponible ? "Abrir demostración →" : "Demostración disponible próximamente"}
               </span>
-            </a>
-          ))}
+            </Card>
+            );
+          })}
         </div>
       </div>
     </main>
