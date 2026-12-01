@@ -15,7 +15,20 @@ export async function GET(req: Request) {
   const auth = await requireAdmin();
   if ("response" in auth) return auth.response;
 
-  const leadId = new URL(req.url).searchParams.get("leadId")?.trim();
+  const params = new URL(req.url).searchParams;
+
+  // ?all=1 → todas las demos (para la página /admin/demos), sin filtrar por lead.
+  if (params.get("all")) {
+    const supabase = getSupabaseAdmin();
+    const { data, error } = await supabase
+      .from("lead_demos")
+      .select("id, slug, title, tagline, url, enabled, info, updated_at")
+      .order("updated_at", { ascending: false });
+    if (error) return NextResponse.json({ error: "No pude listar las demos." }, { status: 500 });
+    return NextResponse.json({ demos: data ?? [] });
+  }
+
+  const leadId = params.get("leadId")?.trim();
   if (!leadId) return NextResponse.json({ error: "Falta leadId." }, { status: 400 });
 
   const supabase = getSupabaseAdmin();

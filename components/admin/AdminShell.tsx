@@ -18,6 +18,7 @@ const LINKS = [
   { href: "/admin/mapa", label: "Mapa de IA" },
   { href: "/admin/hub", label: "Business Hub" },
   { href: "/admin/hub/partners", label: "Hub · Partners" },
+  { href: "/admin/demos", label: "Demos" },
   { href: "/admin/configuracion", label: "Configuración" },
 ];
 
