@@ -17,6 +17,13 @@ type Demo = {
 // Agregá acá cada nuevo proyecto. El slug debe coincidir con el rewrite de next.config.ts.
 const DEMOS: Demo[] = [
   {
+    slug: "grwm",
+    nombre: "GRWM Private · Moda",
+    tagline: "Círculo privado por invitación que conecta Members con Insiders de estilo: espacio privado, consultas y suscripciones.",
+    estado: "demo",
+    disponible: true,
+  },
+  {
     slug: "iprot",
     nombre: "IPROT · Salud conectada",
     tagline: "Turnero, portal paciente y medicina laboral para un centro médico.",

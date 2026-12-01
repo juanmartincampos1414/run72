@@ -5,6 +5,8 @@ const IPROT_ZONE_URL = process.env.IPROT_ZONE_URL ?? "https://iprot-demo.vercel.
 // ScanACAD (Python/FastAPI) no corre en Vercel: se despliega aparte con su Dockerfile
 // (SCANACAD_BASE_PATH=/projects/scanacad). Sin esta env, no hay rewrite y la tarjeta no enlaza.
 const SCANACAD_ZONE_URL = process.env.SCANACAD_ZONE_URL?.replace(/\/$/, "");
+// GRWM Private — app Next aparte (basePath /projects/grwm) con base Turso.
+const GRWM_ZONE_URL = process.env.GRWM_ZONE_URL ?? "https://grwm-private.vercel.app";
 
 const nextConfig: NextConfig = {
   reactStrictMode: true,
@@ -18,6 +20,9 @@ const nextConfig: NextConfig = {
       // IPROT — la zona sirve con basePath /projects/iprot, así que se preserva el prefijo.
       { source: "/projects/iprot", destination: `${IPROT_ZONE_URL}/projects/iprot` },
       { source: "/projects/iprot/:path*", destination: `${IPROT_ZONE_URL}/projects/iprot/:path*` },
+      // GRWM Private — la zona sirve con basePath /projects/grwm.
+      { source: "/projects/grwm", destination: `${GRWM_ZONE_URL}/projects/grwm` },
+      { source: "/projects/grwm/:path*", destination: `${GRWM_ZONE_URL}/projects/grwm/:path*` },
       // ScanACAD — la zona sirve con prefijo /projects/scanacad.
       ...(SCANACAD_ZONE_URL
         ? [
