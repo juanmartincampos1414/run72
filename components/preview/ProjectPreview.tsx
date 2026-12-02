@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { motion } from "framer-motion";
 import { Logo } from "../Logo";
+import { PilotProposal, type PilotContent } from "./PilotProposal";
 import { HeroVisual, type HeroVariant } from "./HeroVisual";
 import { CheckIcon, BoltIcon, MailIcon } from "../icons";
 import { cn } from "@/lib/cn";
@@ -36,6 +37,9 @@ type Proposal = {
   roadmap?: Roadmap | null;
   scenarios?: Scenario[];
   depositPercent?: number;
+  // Plantilla con diseño propio (ver PilotProposal).
+  template?: string;
+  pilot?: PilotContent;
   // compat formato viejo
   draft?: string;
 };
@@ -147,6 +151,10 @@ export function ProjectPreview({ leadId }: { leadId: string }) {
     structured ? { id: "inversion", label: "Inversión" } : null,
     hasMockups ? { id: "preview", label: "Cómo se vería" } : null,
   ].filter(Boolean) as { id: string; label: string }[];
+
+  if (state === "ready" && proposal?.template === "pilot" && proposal.pilot) {
+    return <PilotProposal c={proposal.pilot} name={clientName} demoUrl={demo?.url} />;
+  }
 
   return (
     <div id="top" className="min-h-screen" style={brandStyle}>
