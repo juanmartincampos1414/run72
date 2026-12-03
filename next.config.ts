@@ -7,6 +7,8 @@ const IPROT_ZONE_URL = process.env.IPROT_ZONE_URL ?? "https://iprot-demo.vercel.
 const SCANACAD_ZONE_URL = process.env.SCANACAD_ZONE_URL?.replace(/\/$/, "");
 // GRWM Private — app Next aparte (basePath /projects/grwm) con base Turso.
 const GRWM_ZONE_URL = process.env.GRWM_ZONE_URL ?? "https://grwm-private.vercel.app";
+// Almacén en Red (lead Jose Luis) — ecommerce + MLM 6 niveles, app Next aparte (basePath /projects/almacen) con base Turso.
+const ALMACEN_ZONE_URL = process.env.ALMACEN_ZONE_URL ?? "https://almacen-demo-puce.vercel.app";
 
 const nextConfig: NextConfig = {
   reactStrictMode: true,
@@ -23,6 +25,9 @@ const nextConfig: NextConfig = {
       // GRWM Private — la zona sirve con basePath /projects/grwm.
       { source: "/projects/grwm", destination: `${GRWM_ZONE_URL}/projects/grwm` },
       { source: "/projects/grwm/:path*", destination: `${GRWM_ZONE_URL}/projects/grwm/:path*` },
+      // Almacén en Red — la zona sirve con basePath /projects/almacen.
+      { source: "/projects/almacen", destination: `${ALMACEN_ZONE_URL}/projects/almacen` },
+      { source: "/projects/almacen/:path*", destination: `${ALMACEN_ZONE_URL}/projects/almacen/:path*` },
       // ScanACAD — la zona sirve con prefijo /projects/scanacad.
       ...(SCANACAD_ZONE_URL
         ? [
