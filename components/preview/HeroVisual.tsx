@@ -13,7 +13,7 @@ import { useEffect, useRef } from "react";
  * Vara (ver lib/preview-design.ts): tiene que DESLUMBRAR en 2 segundos. Nunca
  * bajar la calidad de estos efectos.
  */
-export type HeroVariant = "ecg" | "chess";
+export type HeroVariant = "ecg" | "chess" | "red";
 
 const RUN_PALETTE: [number, number, number][] = [
   [56, 189, 248], // brand-cyan  #38bdf8
@@ -337,11 +337,140 @@ const chessPainter: HeroPainter = ({ ctx, w, h, colors, seed }) => {
   };
 };
 
+/* ───────────────────────── Red / multinivel ───────────────────────── */
+
+type NetNode = { depth: number; x: number; y: number; parent: number; c: RGB };
+
+/**
+ * Red de referidos que crece hacia la derecha en 6 niveles descendentes: un
+ * nodo raíz y ramas que se abren por nivel, aristas curvas con partículas
+ * (PV que fluye por la organización) y una ONDA de activación que barre los
+ * niveles 0→6 en loop (la red "se enciende" de la raíz hacia afuera).
+ * Para rubros de red / multinivel / referidos / comunidad.
+ */
+const redPainter: HeroPainter = ({ ctx, w, h, colors, seed }) => {
+  const rand = makeRng(seed + 3.91);
+  const DEPTH = 6; // niveles descendentes
+  const marginX = Math.max(40, w * 0.08);
+  const colGap = (w - marginX * 1.4) / DEPTH;
+  const xAt = (d: number) => marginX + d * colGap;
+
+  // Árbol: raíz (depth 0) + 6 niveles, con tope de nodos por performance.
+  const nodes: NetNode[] = [];
+  const kids: number[][] = [];
+  function add(depth: number, parent: number, c: RGB) {
+    const id = nodes.length;
+    nodes.push({ depth, x: xAt(depth), y: 0, parent, c });
+    kids.push([]);
+    if (parent >= 0) kids[parent].push(id);
+    return id;
+  }
+  const root = add(0, -1, colors[0]);
+  let frontier = [root];
+  const MAX = w < 640 ? 46 : 82;
+  for (let d = 1; d <= DEPTH; d++) {
+    const next: number[] = [];
+    for (const p of frontier) {
+      if (nodes.length >= MAX) break;
+      const base = d <= 2 ? 3 : d <= 4 ? 2 : 1; // ramifica más arriba del árbol
+      const k = Math.max(1, base - (rand() < 0.3 ? 1 : 0));
+      for (let i = 0; i < k && nodes.length < MAX; i++) {
+        next.push(add(d, p, colors[d % colors.length]));
+      }
+    }
+    frontier = next;
+    if (frontier.length === 0) break;
+  }
+
+  // Layout tidy-tree: cada nodo reparte SU banda vertical entre sus hijos → la red
+  // se abre en abanico de la raíz hacia afuera y las hojas cubren todo el alto.
+  function layout(id: number, y0: number, y1: number) {
+    nodes[id].y = h * (0.1 + 0.8 * ((y0 + y1) / 2));
+    const ch = kids[id];
+    if (!ch.length) return;
+    const span = (y1 - y0) / ch.length;
+    ch.forEach((c, i) => layout(c, y0 + i * span, y0 + (i + 1) * span));
+  }
+  layout(root, 0, 1);
+
+  const edges = nodes
+    .map((_, i) => i)
+    .filter((i) => nodes[i].parent >= 0)
+    .map((i) => ({ a: nodes[i].parent, b: i, seed: rand() }));
+
+  const T = 4.2; // período de la onda de activación (seg)
+  function activation(depth: number, time: number) {
+    const front = ((time % T) / T) * (DEPTH + 1.2);
+    const d = depth - front;
+    if (d > 0.4) return 0.22; // el frente aún no llegó a este nivel
+    const x = -d; // 0 en el frente, crece hacia atrás (cola encendida)
+    return 0.22 + 0.78 * Math.exp(-((x / 1.15) * (x / 1.15)));
+  }
+
+  return (time: number) => {
+    ctx.clearRect(0, 0, w, h);
+    ctx.fillStyle = "#050505";
+    ctx.fillRect(0, 0, w, h);
+
+    ctx.globalCompositeOperation = "lighter";
+    ctx.lineCap = "round";
+
+    for (const e of edges) {
+      const a = nodes[e.a];
+      const b = nodes[e.b];
+      const [r, g, bl] = b.c;
+      const act = Math.max(activation(a.depth, time), activation(b.depth, time));
+      const mx = (a.x + b.x) / 2;
+      ctx.strokeStyle = `rgba(${r},${g},${bl},${0.1 + 0.5 * act})`;
+      ctx.lineWidth = 1.1 + 1.7 * act;
+      ctx.shadowColor = `rgba(${r},${g},${bl},0.8)`;
+      ctx.shadowBlur = 6 + 12 * act;
+      ctx.beginPath();
+      ctx.moveTo(a.x, a.y);
+      ctx.bezierCurveTo(mx, a.y, mx, b.y, b.x, b.y);
+      ctx.stroke();
+
+      // Partícula de PV fluyendo por la arista hacia el siguiente nivel.
+      const t = (time * 0.45 + e.seed) % 1;
+      const mt = 1 - t;
+      const px = mt * mt * mt * a.x + 3 * mt * mt * t * mx + 3 * mt * t * t * mx + t * t * t * b.x;
+      const py = mt * mt * mt * a.y + 3 * mt * mt * t * a.y + 3 * mt * t * t * b.y + t * t * t * b.y;
+      ctx.shadowBlur = 10;
+      ctx.fillStyle = `rgba(${r},${g},${bl},${0.45 + 0.4 * act})`;
+      ctx.beginPath();
+      ctx.arc(px, py, 1.7, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    for (let i = 0; i < nodes.length; i++) {
+      const nd = nodes[i];
+      const [r, g, bl] = nd.c;
+      const act = activation(nd.depth, time);
+      const rad = (i === 0 ? 6.5 : 3.0 - nd.depth * 0.14) + 2.6 * act;
+      ctx.shadowColor = `rgba(${r},${g},${bl},0.95)`;
+      ctx.shadowBlur = 10 + 22 * act;
+      ctx.fillStyle = `rgba(${r},${g},${bl},${0.5 + 0.5 * act})`;
+      ctx.beginPath();
+      ctx.arc(nd.x, nd.y, Math.max(1, rad), 0, Math.PI * 2);
+      ctx.fill();
+      ctx.shadowBlur = 0;
+      ctx.fillStyle = `rgba(255,252,245,${0.45 + 0.5 * act})`;
+      ctx.beginPath();
+      ctx.arc(nd.x, nd.y, Math.max(0.8, rad * 0.38), 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    ctx.globalCompositeOperation = "source-over";
+    ctx.shadowBlur = 0;
+  };
+};
+
 /* ───────────────────────────── Registro ───────────────────────────── */
 
 const PAINTERS: Record<HeroVariant, HeroPainter> = {
   ecg: ecgPainter,
   chess: chessPainter,
+  red: redPainter,
 };
 
 export function HeroVisual({
