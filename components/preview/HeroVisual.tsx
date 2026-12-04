@@ -514,32 +514,56 @@ export function HeroVisual({
       draw = painter({ ctx, w, h, colors, seed });
     }
 
+    // Cap de FPS: estos efectos ambientales no necesitan 60fps. A ~30fps el costo
+    // (shadowBlur, composite "lighter") baja a la mitad sin diferencia perceptible,
+    // y deja CPU/GPU libre para que el scroll de la propuesta no se trabe.
+    const FRAME_MS = 1000 / 30;
+
     let raf = 0;
-    let running = true;
-    let start = 0;
+    let visibleTab = typeof document !== "undefined" ? !document.hidden : true;
+    let onScreen = true; // lo setea el IntersectionObserver; empieza asumiendo visible
+    let last = 0; // ts del último frame
+    let elapsed = 0; // tiempo de animación acumulado (s), continuo entre pausas
+    let acc = 0; // ms desde el último draw (para el throttle)
+
+    const active = () => visibleTab && onScreen && !reduce;
+
     function loop(ts: number) {
-      if (!running) return;
-      if (!start) start = ts;
-      draw((ts - start) / 1000);
       raf = requestAnimationFrame(loop);
+      if (last === 0) last = ts;
+      const dt = ts - last;
+      last = ts;
+      elapsed += dt / 1000;
+      acc += dt;
+      if (acc < FRAME_MS) return; // throttle a ~30fps
+      acc = 0;
+      draw(elapsed);
+    }
+
+    function startLoop() {
+      if (raf || !active()) return;
+      last = 0;
+      raf = requestAnimationFrame(loop);
+    }
+    function stopLoop() {
+      if (raf) cancelAnimationFrame(raf);
+      raf = 0;
+    }
+    function sync() {
+      if (active()) startLoop();
+      else stopLoop();
     }
 
     function onVisibility() {
-      if (document.hidden) {
-        running = false;
-        cancelAnimationFrame(raf);
-      } else if (!reduce) {
-        running = true;
-        start = 0;
-        raf = requestAnimationFrame(loop);
-      }
+      visibleTab = !document.hidden;
+      sync();
     }
 
     build();
     if (reduce) {
       draw(0);
     } else {
-      raf = requestAnimationFrame(loop);
+      startLoop();
     }
 
     const ro = new ResizeObserver(() => {
@@ -547,12 +571,23 @@ export function HeroVisual({
       if (reduce) draw(0);
     });
     ro.observe(canvas);
+
+    // Pausa el canvas cuando el hero sale del viewport: al scrollear la propuesta
+    // hacia abajo, el efecto deja de pintar y el resto de la página va fluido.
+    const io = new IntersectionObserver(
+      (entries) => {
+        onScreen = entries[0]?.isIntersecting ?? true;
+        if (!reduce) sync();
+      },
+      { rootMargin: "120px" },
+    );
+    io.observe(canvas);
     document.addEventListener("visibilitychange", onVisibility);
 
     return () => {
-      running = false;
-      cancelAnimationFrame(raf);
+      stopLoop();
       ro.disconnect();
+      io.disconnect();
       document.removeEventListener("visibilitychange", onVisibility);
     };
   }, [seed, palette, variant]);
