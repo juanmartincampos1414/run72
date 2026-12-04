@@ -375,6 +375,17 @@ export default function LeadsPage() {
                     </div>
                   )}
                   <div className="mt-1 flex flex-wrap items-center gap-2 text-[11px]">
+                    {(l.proposal || typeof l.preview_rating === "number") && (
+                      <a
+                        href={`/proyecto/${l.slug ?? l.id}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="rounded bg-brand-cyan/15 px-1.5 py-0.5 font-medium text-brand-cyan hover:bg-brand-cyan/25"
+                        title="Abrir la propuesta que ve el cliente"
+                      >
+                        📄 Ver propuesta ↗
+                      </a>
+                    )}
                     {typeof l.preview_rating === "number" && (
                       <span className="rounded bg-white/[0.05] px-1.5 py-0.5 text-muted">
                         Preview {l.preview_rating}/10
