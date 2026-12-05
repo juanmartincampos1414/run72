@@ -59,9 +59,14 @@ export default function TrabajosPage() {
         <p className="work-count m-mono">
           {total} {total === 1 ? "producto real" : "productos reales"} · {principals.length}{" "}
           {principals.length === 1 ? "operativo" : "operativos"} · {publicMvps.length}{" "}
-          {publicMvps.length === 1 ? "MVP con web pública" : "MVPs con web pública"} · {inUse.length}{" "}
-          {inUse.length === 1 ? "MVP en uso privado" : "MVPs en uso privado"} · {mvps.length}{" "}
-          {mvps.length === 1 ? "MVP desarrollado" : "MVPs desarrollados"}
+          {publicMvps.length === 1 ? "MVP con web pública" : "MVPs con web pública"}
+          {inUse.length > 0 && (
+            <>
+              {" "}· {inUse.length}{" "}
+              {inUse.length === 1 ? "MVP en uso privado" : "MVPs en uso privado"}
+            </>
+          )}{" "}
+          · {mvps.length} {mvps.length === 1 ? "MVP desarrollado" : "MVPs desarrollados"}
         </p>
       </section>
 

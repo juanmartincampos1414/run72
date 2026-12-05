@@ -7,9 +7,9 @@ export type WorkCategory = "software" | "ia" | "automatizacion";
 /**
  * Sección de un producto real:
  *   principal:    producto operativo (Aikestar, Jota).
- *   mvp-publico:  MVP funcional con web pública (Fixy): flujo público operativo,
- *                 integraciones comerciales aún no activadas.
- *   mvp-uso:      MVP funcional en uso privado (Relevo).
+ *   mvp-publico:  MVP funcional con web pública (Fixy, SaaZ): flujo público
+ *                 operativo, integraciones comerciales aún no activadas.
+ *   mvp-uso:      MVP funcional en uso privado (sin productos actualmente).
  *   mvp:          MVP desarrollado, actualmente no operativo (Margin, Tips).
  */
 export type WorkSection = "principal" | "mvp-publico" | "mvp-uso" | "mvp";
@@ -68,6 +68,8 @@ export type Work = {
   demoHref?: string;
   labDataHref?: string;
   ctaDemoLabel?: string;
+  /** Solo productos con app móvil publicada: enlaces a las tiendas. */
+  appStores?: { ios?: string; android?: string };
   /** Encuadre de la portada: "contain" muestra la landing completa (sin recorte),
       sobre un fondo neutro `coverBg`. Por defecto "cover". */
   coverFit?: "cover" | "contain";
@@ -127,9 +129,11 @@ type ProductInput = {
   gallery?: WorkShot[];
   galleryNote?: string;
   ctaContacto?: WorkLink;
-  /** Acceso oficial del producto (botón primario de la ficha), p. ej. RELEVO. */
+  /** Acceso oficial del producto (botón primario de la ficha), p. ej. SaaZ. */
   demoHref?: string;
   ctaDemoLabel?: string;
+  /** App móvil publicada en tiendas (botones de descarga en la ficha). */
+  appStores?: { ios?: string; android?: string };
   coverFit?: "cover" | "contain";
   coverBg?: string;
 };
@@ -155,6 +159,7 @@ function product(p: ProductInput): Work {
     media: { poster: p.poster, logo: p.logo, gallery: p.gallery },
     demoHref: p.demoHref,
     ctaDemoLabel: p.ctaDemoLabel,
+    appStores: p.appStores,
     coverFit: p.coverFit,
     coverBg: p.coverBg,
     published: true,
@@ -181,8 +186,7 @@ const MVP_STATUS = "MVP desarrollado · Actualmente no operativo";
 /**
  * Orden definitivo de Trabajos (el orden del array ES el orden público):
  *   Productos operativos:                 1 Aikestar, 2 Jota.
- *   MVP funcional · web pública:          3 Fixy.
- *   MVP funcional en uso privado:         4 Relevo.
+ *   MVP funcional · web pública:          3 Fixy, 4 SaaZ.
  *   MVPs desarrollados, no operativos:    5 Margin, 6 Tips (numeración continua 01-06).
  *   Labs: demos conceptuales, aparte.
  */
@@ -326,7 +330,7 @@ export const WORKS: Work[] = [
     categories: ["software", "ia"],
     year: 2026,
     poster: "#FF8A3D",
-    statusLabel: "MVP FUNCIONAL · WEB PÚBLICA",
+    statusLabel: "MVP FUNCIONAL · WEB + APP MÓVIL",
     summary:
       "Plataforma que conecta hogares, oficinas y pequeñas empresas con profesionales independientes y empresas de servicios para reparación, instalación y mantenimiento; reúne pedido, presupuestos, contratación, coordinación, seguimiento, reseñas e historial por propiedad. MVP para Argentina (CABA/GBA).",
     context:
@@ -334,7 +338,7 @@ export const WORKS: Work[] = [
     userType:
       "Clientes (hogares, oficinas, pymes), profesionales y empresas de servicios, y operación de plataforma; con soporte multi-sede (organizaciones) y roles.",
     built:
-      "Aplicación web full-stack de autoría propia: pedido, matching, presupuestos comparables, coordinación de la visita, multi-sede con roles, mensajería con contactos enmascarados, reseñas e historial por propiedad, con su documentación de producto y un envoltorio móvil.",
+      "Aplicación full-stack de autoría propia (web y app móvil): pedido, matching, presupuestos comparables, coordinación de la visita, multi-sede con roles, mensajería con contactos enmascarados, reseñas e historial por propiedad. Además de la web pública, la app móvil nativa (Capacitor) está publicada en App Store y Google Play.",
     features: [
       "Solicitud conversacional sin cuenta: el cliente describe el problema en una o dos oraciones.",
       "Matching cliente↔profesional por categoría, zona y reseñas, invitando hasta cuatro.",
@@ -357,9 +361,13 @@ export const WORKS: Work[] = [
     decisions:
       "IA server-only y opcional: solo clasifica el pedido, no diagnostica ni cotiza. Autenticación propia y contactos enmascarados para proteger a ambas partes durante la coordinación.",
     status:
-      "MVP funcional con web pública (fixy.solutions): el pedido conversacional, el matching y la comparación de presupuestos funcionan de punta a punta. La operación transaccional (pagos y liquidaciones) y los canales de mensajería (WhatsApp, email) forman parte del desarrollo y no se incluyen en este recorrido público.",
-    evidence: ["fixy.solutions"],
+      "MVP funcional con web pública (fixy.solutions) y app móvil publicada en App Store y Google Play: el pedido conversacional, el matching y la comparación de presupuestos funcionan de punta a punta. La operación transaccional (pagos y liquidaciones) y los canales de mensajería (WhatsApp, email) forman parte del desarrollo y no se incluyen en este recorrido público.",
+    evidence: ["fixy.solutions", "App móvil publicada en App Store y Google Play."],
     teamRole: OWN_PRODUCT_ROLE,
+    appStores: {
+      ios: "https://apps.apple.com/ar/app/fixy/id6841585148",
+      android: "https://play.google.com/store/apps/details?id=solutions.fixy.app",
+    },
     gallery: [
       {
         src: "/work/fixy/landing.jpg",
@@ -376,75 +384,63 @@ export const WORKS: Work[] = [
     ctaContacto: { label: "Hablar de un proyecto así", href: "/contacto?interes=software" },
   }),
 
-  // ---- MVP funcional en uso privado ----
+  // ---- MVP funcional · producto público (vertical financiera) ----
   product({
-    slug: "relevo",
-    section: "mvp-uso",
-    title: "Relevo",
+    slug: "saaz",
+    section: "mvp-publico",
+    title: "SaaZ",
     subtitle:
-      "Sistema privado para organizar la originación e investigación de oportunidades, en uso en un entorno controlado.",
+      "Software para financieras argentinas: caja, cuenta corriente en ARS/USD/USDT, cheques, posnet, mesas de cambio y portal de clientes, con movimientos inmutables y auditoría de punta a punta.",
     categories: ["software", "ia"],
     year: 2026,
-    poster: "#ff6a2a",
-    statusLabel: "MVP FUNCIONAL · EN USO PRIVADO",
+    poster: "#22d3ee",
+    statusLabel: "MVP FUNCIONAL · WEB PÚBLICA",
     coverFit: "contain",
-    coverBg: "#f4efe7",
+    coverBg: "#0b163f",
     gallery: [
       {
-        src: "/work/relevo/portada.jpg",
-        alt: "Portada pública de RELEVO OS (relevo.site): «Inteligencia de campo — de la primera visita a la decisión, con cada dato respaldado» y el acceso al sistema.",
-        caption: "Portada pública de RELEVO OS (relevo.site).",
-      },
-      {
-        src: "/work/relevo/agenda.jpg",
-        alt: "Pantalla de inicio (Agenda) de Relevo: el día con cada conversación, su estado (reprogramada, realizada), el objetivo, las notas y el próximo paso, sobre un espacio de trabajo demostrativo.",
-        caption: "Inicio (Agenda): el día con cada conversación, su estado y su próximo paso. Datos demostrativos.",
-      },
-      {
-        src: "/work/relevo/oportunidades.jpg",
-        alt: "Vista Oportunidades de Relevo: una oportunidad en su etapa del CRM (en validación) con la tesis, cómo evolucionó, qué se sabe y los datos económicos que faltan, sobre un espacio de trabajo demostrativo.",
-        caption: "Oportunidades: cada una en su etapa, con lo que se sabe y lo que falta validar. Datos demostrativos.",
-      },
-      {
-        src: "/work/relevo/mision.jpg",
-        alt: "Vista Misión de Relevo: resumen de la misión en una mirada (dónde estamos, qué buscamos, avances, qué bloquea, qué viene) sobre un espacio de trabajo demostrativo.",
-        caption: "Misión: el resumen de la misión en una mirada. Datos demostrativos.",
+        src: "/work/saaz/portada.png",
+        alt: "Portada pública de SaaZ (saaz.business): «Operá tu financiera con un sistema, no con planillas», software para financieras argentinas con operaciones, cuenta corriente, cheques, posnet, mesas de cambio y portal de clientes.",
+        caption: "Portada pública de SaaZ (saaz.business).",
       },
     ],
     summary:
-      "Sistema privado de inteligencia para equipos de originación e investigación: reúne empresas, personas, oportunidades y fuentes en un modelo único, con trazabilidad completa y un resumen diario de qué requiere atención.",
+      "Sistema operativo para financieras: reúne la caja, la cuenta corriente en ARS, USD y USDT, los cheques, el posnet, las mesas de cambio y el portal de clientes en una sola plataforma. Cada módulo impacta en la cuenta corriente con movimientos inmutables, permisos por módulo y auditoría de punta a punta.",
     context:
-      "Reunir y mantener al día la inteligencia de una misión de originación (empresas, personas, oportunidades y fuentes) sin perder trazabilidad ni depender de planillas dispersas.",
+      "Una financiera suele operar sobre planillas dispersas y recálculos a mano, sin trazabilidad ni permisos claros por tarea. SaaZ reemplaza esas planillas por un sistema donde todo fluye a la cuenta corriente y queda auditado.",
     userType:
-      "Equipos de originación e investigación, con roles de owner, admin (con aprobación) y visor de solo lectura, y soporte multi-workspace.",
+      "Operadores y empleados de una financiera, con permisos por módulo, y sus clientes, que acceden a su propia cuenta corriente en modo solo lectura. Aislamiento multi-tenant por financiera.",
     built:
-      "Desarrollo de punta a punta: arquitectura multi-workspace con registro de auditoría append-only, lectura e ingesta del CRM maestro, modelo canónico de relaciones e IA.",
+      "Desarrollo de punta a punta de la plataforma: módulos de operaciones, mesas de cambio (MEP/GIRO, USDT, Cable), cheques, posnet, cuenta corriente central, portal de clientes de solo lectura, Insights con IA y una vista de mercados informativa, sobre un esquema multi-tenant con permisos por módulo y auditoría.",
     features: [
-      "Lectura determinística y de solo lectura del CRM maestro.",
-      "Sincronización incremental.",
-      "Modelo canónico de relaciones: empresas, personas, activos, oportunidades, entrevistas, actividades y fuentes.",
-      "Historial y trazabilidad con un registro de auditoría append-only.",
-      "Seguimiento de pendientes, fechas, contradicciones y campos críticos.",
-      "Morning Brief y vistas de trabajo: Hoy, Misión, Brain y Ficha.",
+      "Operaciones: cobros, pagos y ajustes con validaciones y trazabilidad.",
+      "Mesas de cambio: MEP/GIRO, USDT y Cable, cada una con su impacto en la cuenta.",
+      "Cheques: clearing, cesión, rechazo y vencimientos.",
+      "Posnet: liquidaciones con aranceles y comisiones, neto por cliente y por proveedor.",
+      "Portal de clientes: cada cliente ve su propia cuenta corriente, de solo lectura.",
+      "Insights con IA: análisis operativo con un semáforo de señales (no ejecuta acciones ni asesora).",
+      "Cuenta corriente central con movimientos inmutables y correcciones por reverso.",
     ],
     flow:
-      "Sincroniza el CRM maestro en solo lectura, arma el modelo canónico de relaciones, detecta pendientes, contradicciones y campos críticos, y entrega el Morning Brief y las vistas de trabajo.",
+      "Cada módulo (operaciones, mesas, cheques, posnet) impacta en la cuenta corriente con movimientos inmutables; las correcciones se hacen por reverso, nunca por edición silenciosa. Los empleados trabajan con permisos por módulo y cada cliente ve su cuenta en solo lectura.",
     stack: {
       architecture:
-        "Arquitectura multi-workspace con capacidades por rol y un registro de auditoría append-only.",
-      technologies:
-        "Next.js 16 (App Router), TypeScript, Tailwind 4, shadcn/ui, Supabase (Postgres, Auth y RLS) y zod; SDK de Anthropic; leaflet (mapas) y exceljs.",
-      integrations: "Supabase, Anthropic y lectura (solo lectura) del CRM maestro.",
+        "Multi-tenant con aislamiento por financiera (tenant) en cada consulta, exportación y API; permisos por módulo del lado del servidor; cuenta corriente central alimentada por todos los módulos con movimientos inmutables (append-only) y correcciones por reverso; auditoría de accesos y cambios, cierre inmediato de sesión al revocar el acceso e invitaciones de un solo uso con vencimiento.",
+      technologies: PENDING,
+      integrations: PENDING,
     },
     decisions:
-      "Lectura de solo lectura y determinística del CRM, que nunca escribe en la fuente. Sincronización incremental. Registro de auditoría append-only. Multi-workspace con capacidades por rol.",
+      "Movimientos inmutables: las correcciones se registran como reversos, nunca como ediciones silenciosas. Aislamiento estricto por financiera (tenant) en cada consulta, exportación y API. La IA informa y sugiere, pero no ejecuta acciones ni constituye asesoramiento financiero.",
     status:
-      "MVP funcional en uso privado. La aplicación no cuenta actualmente con una landing comercial pública.",
-    evidence: [],
+      "MVP funcional con web pública: landing y acceso en saaz.business (crear cuenta e ingresar operativos). Pensado para financieras en Argentina, con operaciones en ARS, USD y USDT.",
+    evidence: [
+      "Landing pública y acceso en saaz.business.",
+      "Software para financieras argentinas: operaciones, cuenta corriente, cheques, posnet y mesas de cambio.",
+    ],
     teamRole: OWN_PRODUCT_ROLE,
-    // RELEVO dentro de RUN enlaza siempre a su acceso oficial (login de la app).
-    demoHref: "https://www.relevo.site/login?next=%2F",
-    ctaDemoLabel: "Entrar a RELEVO",
+    // SaaZ dentro de RUN enlaza a su landing pública.
+    demoHref: "https://www.saaz.business",
+    ctaDemoLabel: "Ver SaaZ",
     ctaContacto: { label: "Hablar de un proyecto así", href: "/contacto?interes=software" },
   }),
 
@@ -664,12 +660,12 @@ export function getPrincipalProducts(): Work[] {
   return getProducts().filter((w) => w.section === "principal");
 }
 
-/** MVP funcional con web pública: Fixy. */
+/** MVP funcional con web pública: Fixy, SaaZ. */
 export function getPublicMvpProducts(): Work[] {
   return getProducts().filter((w) => w.section === "mvp-publico");
 }
 
-/** MVP funcional en uso privado: Relevo. */
+/** MVP funcional en uso privado (sin productos actualmente). */
 export function getPrivateMvpProducts(): Work[] {
   return getProducts().filter((w) => w.section === "mvp-uso");
 }
@@ -741,7 +737,7 @@ export function allProductsInOrder(): Work[] {
 
 /**
  * Posición circular dentro del grupo del trabajo: los productos reales siguen
- * el orden Aikestar → Jota → Fixy → Relevo → Margin → Tips; las demos de Labs, el suyo.
+ * el orden Aikestar → Jota → Fixy → SaaZ → Margin → Tips; las demos de Labs, el suyo.
  */
 export function getWorkSequence(
   slug: string,

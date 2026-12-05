@@ -389,6 +389,16 @@ export default async function TrabajoPage({ params }: { params: Promise<Params> 
             {work.ctaDemoLabel} <AnimatedArrow />
           </GradientButton>
         )}
+        {work.appStores?.ios && (
+          <GradientButton href={work.appStores.ios} variant="ghost">
+            Descargar en App Store <AnimatedArrow />
+          </GradientButton>
+        )}
+        {work.appStores?.android && (
+          <GradientButton href={work.appStores.android} variant="ghost">
+            Descargar en Google Play <AnimatedArrow />
+          </GradientButton>
+        )}
         <GradientButton href={work.ctaContacto.href} variant="ghost">
           {work.ctaContacto.label} <AnimatedArrow />
         </GradientButton>
