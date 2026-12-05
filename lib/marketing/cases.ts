@@ -425,9 +425,11 @@ export const WORKS: Work[] = [
       "Cada módulo (operaciones, mesas, cheques, posnet) impacta en la cuenta corriente con movimientos inmutables; las correcciones se hacen por reverso, nunca por edición silenciosa. Los empleados trabajan con permisos por módulo y cada cliente ve su cuenta en solo lectura.",
     stack: {
       architecture:
-        "Multi-tenant con aislamiento por financiera (tenant) en cada consulta, exportación y API; permisos por módulo del lado del servidor; cuenta corriente central alimentada por todos los módulos con movimientos inmutables (append-only) y correcciones por reverso; auditoría de accesos y cambios, cierre inmediato de sesión al revocar el acceso e invitaciones de un solo uso con vencimiento.",
-      technologies: PENDING,
-      integrations: PENDING,
+        "Aplicación Next.js (App Router) multi-tenant, con aislamiento por financiera (tenant) en cada consulta, exportación y API; permisos por módulo del lado del servidor; cuenta corriente central alimentada por todos los módulos con movimientos inmutables (append-only) y correcciones por reverso; auditoría de accesos y cambios, cierre inmediato de sesión al revocar el acceso e invitaciones de un solo uso con vencimiento.",
+      technologies:
+        "Next.js 14 (App Router), React 18, TypeScript y Tailwind 3; PostgreSQL con Prisma (Supabase, conexión pooled); autenticación propia con bcrypt y sesiones firmadas (JOSE); decimal.js para montos, exceljs y pdfkit para exportación, y zod para validación; SDK de Anthropic (Claude) para los Insights con IA.",
+      integrations:
+        "Supabase (PostgreSQL), SDK de Anthropic (Claude) y cotizaciones de mercado del BCRA, dolarApi y CoinGecko. La facturación/suscripciones es provider-agnóstica, con un adaptador de Mercado Pago (preapproval) hoy en modo mock por defecto.",
     },
     decisions:
       "Movimientos inmutables: las correcciones se registran como reversos, nunca como ediciones silenciosas. Aislamiento estricto por financiera (tenant) en cada consulta, exportación y API. La IA informa y sugiere, pero no ejecuta acciones ni constituye asesoramiento financiero.",
