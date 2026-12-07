@@ -1434,6 +1434,14 @@ function ClientLink({ leadId }: { leadId: string }) {
       >
         {copied ? "¡Copiado!" : "Copiar link"}
       </button>
+      <a
+        href={`/proyecto/${leadId}/nda`}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="rounded-full border border-line px-3 py-1 text-xs text-muted transition hover:border-brand-violet hover:text-fg"
+      >
+        NDA →
+      </a>
     </div>
   );
 }

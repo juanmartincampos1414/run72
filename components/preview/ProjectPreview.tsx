@@ -37,6 +37,8 @@ type Proposal = {
   roadmap?: Roadmap | null;
   scenarios?: Scenario[];
   depositPercent?: number;
+  /** Meses de garantía post-entrega (default 2). */
+  warrantyMonths?: number;
   // Plantilla con diseño propio (ver PilotProposal).
   template?: string;
   pilot?: PilotContent;
@@ -337,7 +339,7 @@ export function ProjectPreview({ leadId }: { leadId: string }) {
             {/* 04 · INVERSIÓN (interactivo) */}
             {structured && (
               <Section id="inversion" index={hasRoadmap ? "04" : "03"} title="La inversión" kicker="El presupuesto de la Fase 1">
-                <InvestmentBuilder scenarios={proposal.scenarios!} />
+                <InvestmentBuilder scenarios={proposal.scenarios!} warrantyMonths={proposal.warrantyMonths} />
               </Section>
             )}
 
@@ -522,8 +524,10 @@ function Timeline({ steps }: { steps: RoadmapStep[] }) {
 /** Una sola propuesta (la más completa): qué incluye + precio neto + IVA. */
 function InvestmentBuilder({
   scenarios,
+  warrantyMonths = 2,
 }: {
   scenarios: Scenario[];
+  warrantyMonths?: number;
 }) {
   // Propuesta única: la más completa (recomendada, o la de mayor total).
   const scenario =
@@ -571,7 +575,7 @@ function InvestmentBuilder({
             </li>
             <li className="flex items-start gap-2">
               <CheckIcon className="mt-0.5 h-3.5 w-3.5 shrink-0 text-brand-cyan" />
-              <span>2 meses de garantía incluidos.</span>
+              <span>{warrantyMonths} {warrantyMonths === 1 ? "mes" : "meses"} de garantía incluidos.</span>
             </li>
             <li className="flex items-start gap-2">
               <CheckIcon className="mt-0.5 h-3.5 w-3.5 shrink-0 text-brand-cyan" />
