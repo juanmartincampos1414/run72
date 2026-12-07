@@ -23,6 +23,33 @@ function sourceLabel(key: string) {
   return LEAD_SOURCES.find((s) => s.key === key)?.label ?? key;
 }
 
+/**
+ * Resumen corto de "de qué se trata" para la columna Proyecto, así no hay que
+ * abrir cada propuesta. Prioriza el contenido real de la propuesta y, si no hay,
+ * cae en el foco / resumen de conversación / notas de reunión. Nunca inventa.
+ */
+function leadBlurb(l: Lead): string | null {
+  const clean = (v: unknown) => (typeof v === "string" && v.trim() ? v.trim() : null);
+  const p = l.proposal as Record<string, unknown> | null;
+  if (p && typeof p === "object") {
+    const pilot = p.pilot as { hero?: { text?: unknown; title?: unknown } } | undefined;
+    const pilotText = clean(pilot?.hero?.text);
+    if (pilotText) return pilotText;
+    if (Array.isArray(pilot?.hero?.title)) {
+      const t = (pilot!.hero!.title as unknown[]).filter((x) => typeof x === "string").join(" ").trim();
+      if (t) return t;
+    }
+    const summary = clean(p.summary);
+    if (summary) return summary;
+    const positioning = clean(p.positioning);
+    if (positioning && positioning !== "Tu propuesta de RUN") return positioning;
+    const phase1 = p.phase1 as { title?: unknown } | undefined;
+    const ph = clean(phase1?.title);
+    if (ph) return ph;
+  }
+  return clean(l.focus) ?? clean(l.conversation_summary) ?? clean(l.meeting_notes);
+}
+
 function stageTone(stage: string | null) {
   const s = PIPELINE_STAGES.find((x) => x.key === (stage ?? "nuevo")) ?? PIPELINE_STAGES[0];
   return s.tone === "won"
@@ -503,6 +530,17 @@ export default function LeadsPage() {
                 </Td>
                 <Td>
                   <div className="text-fg">{l.project_label ?? "—"}</div>
+                  {(() => {
+                    const blurb = leadBlurb(l);
+                    return blurb ? (
+                      <div
+                        className="mt-1 line-clamp-2 max-w-sm text-xs leading-snug text-muted"
+                        title={blurb}
+                      >
+                        {blurb}
+                      </div>
+                    ) : null;
+                  })()}
                   {l.addons?.length > 0 && (
                     <div className="mt-0.5 text-xs text-faint">
                       {l.addons.map((a) => a.name).join(", ")}
