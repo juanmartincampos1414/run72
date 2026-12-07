@@ -13,7 +13,7 @@ import { useEffect, useRef } from "react";
  * Vara (ver lib/preview-design.ts): tiene que DESLUMBRAR en 2 segundos. Nunca
  * bajar la calidad de estos efectos.
  */
-export type HeroVariant = "ecg" | "chess" | "red";
+export type HeroVariant = "ecg" | "chess" | "red" | "calculo";
 
 const RUN_PALETTE: [number, number, number][] = [
   [56, 189, 248], // brand-cyan  #38bdf8
@@ -465,12 +465,183 @@ const redPainter: HeroPainter = ({ ctx, w, h, colors, seed }) => {
   };
 };
 
+/* ─────────────────────── Cálculo / educación ─────────────────────── */
+
+/**
+ * Hoja cuadriculada con ejes donde se TRAZAN funciones con una pluma de luz;
+ * bajo una curva se llena la integral con sumas de Riemann que se van afinando y
+ * sobre otra corre la recta tangente (la derivada). Cada ciclo cambia de funciones.
+ * Para educación / apoyo académico (ej lead "HQ Universitario").
+ */
+const smooth = (t: number) => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t));
+
+const calculoPainter: HeroPainter = ({ ctx, w, h, colors, seed }) => {
+  const lum = (c: RGB) => 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+  // Curva principal = color primario del cliente; la segunda, el más luminoso del resto.
+  const cA = colors[0];
+  const cB = [...colors.slice(1)].sort((a, b) => lum(b) - lum(a))[0] ?? colors[0];
+  const dim = [...colors].sort((a, b) => lum(a) - lum(b))[0];
+  const rand = makeRng(seed + 7);
+
+  // El texto del hero vive a la izquierda (tapado por un degradé): el gráfico
+  // ocupa la mitad derecha en desktop y todo el ancho en mobile.
+  const wide = w >= 760;
+  const ox = wide ? w * (0.46 + rand() * 0.04) : w * 0.14; // origen de los ejes
+  const oy = h * 0.6;
+  const unit = wide ? Math.min((w - ox) / 5.6, h / 3.6) : Math.min(w / 6.5, h / 4.2); // px por unidad
+  const toX = (u: number) => ox + u * unit;
+  const toY = (v: number) => oy - v * unit;
+  const uMax = (w - ox) / unit;
+  const uMin = Math.max(-ox / unit, -1.4);
+
+  // Familias de funciones (se elige un par por ciclo).
+  type Fn = { f: (u: number) => number; d: (u: number) => number };
+  const fams: Fn[] = [
+    { f: (u) => 1.25 * Math.sin(u * 0.9) * Math.exp(-0.04 * u * u) + 0.35, d: (u) => 1.25 * Math.exp(-0.04 * u * u) * (0.9 * Math.cos(0.9 * u) - 0.08 * u * Math.sin(0.9 * u)) },
+    { f: (u) => 1.9 * Math.exp(-((u - 3.2) ** 2) / 2.2) - 0.25, d: (u) => 1.9 * Math.exp(-((u - 3.2) ** 2) / 2.2) * (-(u - 3.2) / 1.1) },
+    { f: (u) => 0.09 * (u - 1) * (u - 4) * (u - 6.5) + 0.4, d: (u) => 0.09 * ((u - 4) * (u - 6.5) + (u - 1) * (u - 6.5) + (u - 1) * (u - 4)) },
+    { f: (u) => 0.55 * Math.log(1 + u * u) - 0.6, d: (u) => (0.55 * 2 * u) / (1 + u * u) },
+    { f: (u) => 1.1 * Math.cos(u * 0.7 + 1) + 0.2 * u - 0.4, d: (u) => -0.77 * Math.sin(u * 0.7 + 1) + 0.2 },
+  ];
+
+  const CYCLE = 10;
+  const rgba = (c: RGB, a: number) => `rgba(${c[0]},${c[1]},${c[2]},${a})`;
+
+  function paper() {
+    const [r, g, b] = dim;
+    const tint = (a: number) => `rgba(${Math.max(r, 70)},${Math.max(g, 90)},${Math.max(b, 140)},${a})`;
+    ctx.lineWidth = 1;
+    const gap = unit / 4;
+    ctx.strokeStyle = tint(0.05);
+    ctx.beginPath();
+    for (let x = ox % gap; x <= w; x += gap) { ctx.moveTo(x, 0); ctx.lineTo(x, h); }
+    for (let y = oy % gap; y <= h; y += gap) { ctx.moveTo(0, y); ctx.lineTo(w, y); }
+    ctx.stroke();
+    ctx.strokeStyle = tint(0.1);
+    ctx.beginPath();
+    for (let x = ox % unit; x <= w; x += unit) { ctx.moveTo(x, 0); ctx.lineTo(x, h); }
+    for (let y = oy % unit; y <= h; y += unit) { ctx.moveTo(0, y); ctx.lineTo(w, y); }
+    ctx.stroke();
+    // ejes
+    ctx.strokeStyle = "rgba(255,255,255,0.22)";
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.moveTo(0, oy); ctx.lineTo(w, oy);
+    ctx.moveTo(ox, 0); ctx.lineTo(ox, h);
+    ctx.stroke();
+  }
+
+  function curve(fn: Fn, c: RGB, head: number, alpha: number) {
+    const uEnd = uMin + (uMax - uMin) * head;
+    ctx.globalCompositeOperation = "lighter";
+    ctx.lineWidth = 2.8;
+    ctx.lineJoin = "round";
+    ctx.lineCap = "round";
+    ctx.shadowColor = rgba(c, 0.9 * alpha);
+    ctx.shadowBlur = 18;
+    const grad = ctx.createLinearGradient(toX(uMin), 0, toX(uEnd), 0);
+    grad.addColorStop(0, rgba(c, 0.15 * alpha));
+    grad.addColorStop(0.7, rgba(c, 0.55 * alpha));
+    grad.addColorStop(1, rgba(c, 1 * alpha));
+    ctx.strokeStyle = grad;
+    ctx.beginPath();
+    const step = 3 / unit;
+    for (let u = uMin; u <= uEnd; u += step) {
+      const x = toX(u), y = toY(fn.f(u));
+      if (u === uMin) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+    }
+    ctx.stroke();
+    if (head < 1) {
+      // pluma de luz
+      ctx.shadowBlur = 26;
+      ctx.fillStyle = rgba(c, alpha);
+      ctx.beginPath();
+      ctx.arc(toX(uEnd), toY(fn.f(uEnd)), 3.6, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.shadowBlur = 0;
+    ctx.globalCompositeOperation = "source-over";
+  }
+
+  function riemann(fn: Fn, c: RGB, a: number, b: number, prog: number, alpha: number) {
+    // Las barras se afinan: 6 → 12 → 24 rectángulos mientras avanza.
+    const n = prog < 0.4 ? 6 : prog < 0.75 ? 12 : 24;
+    const dx = (b - a) / n;
+    const shown = Math.ceil(n * Math.min(1, prog * 2.2));
+    for (let i = 0; i < shown; i++) {
+      const u = a + i * dx;
+      const v = fn.f(u + dx / 2);
+      const x0 = toX(u), x1 = toX(u + dx);
+      const y = toY(v);
+      const top = Math.min(y, oy), bot = Math.max(y, oy);
+      const g = ctx.createLinearGradient(0, top, 0, bot);
+      g.addColorStop(0, rgba(c, 0.32 * alpha));
+      g.addColorStop(1, rgba(c, 0.04 * alpha));
+      ctx.fillStyle = g;
+      ctx.fillRect(x0 + 0.6, top, x1 - x0 - 1.2, bot - top);
+      ctx.strokeStyle = rgba(c, 0.35 * alpha);
+      ctx.lineWidth = 1;
+      ctx.strokeRect(x0 + 0.6, top, x1 - x0 - 1.2, bot - top);
+    }
+  }
+
+  function tangent(fn: Fn, c: RGB, u: number, alpha: number) {
+    const y = fn.f(u), m = fn.d(u);
+    const L = 1.6;
+    ctx.globalCompositeOperation = "lighter";
+    ctx.strokeStyle = rgba([255, 255, 255], 0.55 * alpha);
+    ctx.lineWidth = 1.4;
+    ctx.setLineDash([6, 5]);
+    ctx.beginPath();
+    ctx.moveTo(toX(u - L), toY(y - m * L));
+    ctx.lineTo(toX(u + L), toY(y + m * L));
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.shadowColor = rgba(c, alpha);
+    ctx.shadowBlur = 20;
+    ctx.fillStyle = "#fff";
+    ctx.beginPath();
+    ctx.arc(toX(u), toY(y), 4, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.shadowBlur = 0;
+    ctx.globalCompositeOperation = "source-over";
+  }
+
+  return (time: number) => {
+    ctx.clearRect(0, 0, w, h);
+    ctx.fillStyle = "#050608";
+    ctx.fillRect(0, 0, w, h);
+    paper();
+
+    const k = Math.floor(time / CYCLE);
+    const p = (time % CYCLE) / CYCLE;
+    const f1 = fams[(k * 2 + Math.floor(seed)) % fams.length];
+    const f2 = fams[(k * 2 + 1 + Math.floor(seed)) % fams.length];
+    const fade = 1 - smooth((p - 0.86) / 0.14); // se desvanece al final del ciclo
+
+    // 1) se trazan las dos curvas
+    const h1 = smooth(p / 0.42);
+    const h2 = smooth((p - 0.08) / 0.42);
+    // 2) integral (Riemann) bajo la curva 1
+    const ra = Math.max(uMin + 0.6, 0.4), rb = Math.min(uMax - 0.6, ra + 3.6);
+    if (p > 0.3) riemann(f1, cA, ra, rb, smooth((p - 0.3) / 0.45), fade);
+    curve(f1, cA, h1, fade);
+    if (h2 > 0) curve(f2, cB, h2, 0.85 * fade);
+    // 3) tangente que recorre la curva 2
+    if (p > 0.48) {
+      const t = smooth((p - 0.48) / 0.38);
+      tangent(f2, cB, uMin + 0.8 + (uMax - uMin - 1.6) * t, fade);
+    }
+  };
+};
+
 /* ───────────────────────────── Registro ───────────────────────────── */
 
 const PAINTERS: Record<HeroVariant, HeroPainter> = {
   ecg: ecgPainter,
   chess: chessPainter,
   red: redPainter,
+  calculo: calculoPainter,
 };
 
 export function HeroVisual({
