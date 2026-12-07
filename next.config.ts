@@ -9,6 +9,8 @@ const SCANACAD_ZONE_URL = process.env.SCANACAD_ZONE_URL?.replace(/\/$/, "");
 const GRWM_ZONE_URL = process.env.GRWM_ZONE_URL ?? "https://grwm-private.vercel.app";
 // Almacén en Red (lead Jose Luis) — ecommerce + MLM 6 niveles, app Next aparte (basePath /projects/almacen) con base Turso.
 const ALMACEN_ZONE_URL = process.env.ALMACEN_ZONE_URL ?? "https://almacen-demo-puce.vercel.app";
+// HQ Universitario (lead Carlos Rodríguez) — app de clases por materia + apuntes + freemium, app Next aparte (basePath /projects/hq) con base Turso.
+const HQ_ZONE_URL = process.env.HQ_ZONE_URL ?? "https://hq-demo-one.vercel.app";
 
 const nextConfig: NextConfig = {
   reactStrictMode: true,
@@ -28,6 +30,9 @@ const nextConfig: NextConfig = {
       // Almacén en Red — la zona sirve con basePath /projects/almacen.
       { source: "/projects/almacen", destination: `${ALMACEN_ZONE_URL}/projects/almacen` },
       { source: "/projects/almacen/:path*", destination: `${ALMACEN_ZONE_URL}/projects/almacen/:path*` },
+      // HQ Universitario — la zona sirve con basePath /projects/hq.
+      { source: "/projects/hq", destination: `${HQ_ZONE_URL}/projects/hq` },
+      { source: "/projects/hq/:path*", destination: `${HQ_ZONE_URL}/projects/hq/:path*` },
       // ScanACAD — la zona sirve con prefijo /projects/scanacad.
       ...(SCANACAD_ZONE_URL
         ? [
