@@ -14,9 +14,9 @@ export const RUN_LEGAL = {
   /** Nombre comercial. */
   marca: "RUN",
   /** Razón social o titular (persona humana o jurídica). */
-  titular: "",
+  titular: "JMC Group S.A.",
   /** CUIT / CUIL del titular. */
-  cuit: "",
+  cuit: "30-71603301-1",
   /** Domicilio legal. */
   domicilio: "",
   /** Ciudad cuyos tribunales ordinarios son competentes. */
