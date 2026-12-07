@@ -11,23 +11,53 @@ import {
   saldoState,
 } from "@/lib/sla";
 import { SlaBar } from "@/components/admin/SlaBar";
-import { PIPELINE_STAGES, LEAD_SOURCES, type Lead, type LeadStatus } from "@/lib/types";
+import {
+  PIPELINE_STAGES,
+  CLOSED_PIPELINE_STAGES,
+  LEAD_SOURCES,
+  type Lead,
+  type LeadStatus,
+} from "@/lib/types";
 
 function sourceLabel(key: string) {
   return LEAD_SOURCES.find((s) => s.key === key)?.label ?? key;
 }
 
-function StageBadge({ stage }: { stage: string | null }) {
+function stageTone(stage: string | null) {
   const s = PIPELINE_STAGES.find((x) => x.key === (stage ?? "nuevo")) ?? PIPELINE_STAGES[0];
-  const cls =
-    s.tone === "won"
-      ? "bg-emerald-500/15 text-emerald-300"
-      : s.tone === "lost"
-        ? "bg-red-500/15 text-red-300"
-        : s.tone === "active"
-          ? "bg-brand-violet/15 text-brand-violet"
-          : "bg-white/[0.06] text-faint";
-  return <span className={`rounded-full px-2 py-0.5 text-[10px] font-medium ${cls}`}>{s.label}</span>;
+  return s.tone === "won"
+    ? "text-emerald-300"
+    : s.tone === "lost"
+      ? "text-red-300"
+      : s.tone === "active"
+        ? "text-brand-violet"
+        : "text-faint";
+}
+
+/** Estado comercial editable inline (lo que movés en el seguimiento). */
+function StageSelect({
+  stage,
+  onChange,
+}: {
+  stage: string | null;
+  onChange: (next: string) => void;
+}) {
+  const value = stage ?? "nuevo";
+  return (
+    <select
+      value={value}
+      onChange={(e) => onChange(e.target.value)}
+      onClick={(e) => e.preventDefault()}
+      className={`rounded-full border border-line bg-surface px-2 py-0.5 text-[10px] font-medium outline-none focus:border-brand-violet ${stageTone(value)}`}
+      title="Estado comercial"
+    >
+      {PIPELINE_STAGES.map((s) => (
+        <option key={s.key} value={s.key} className="text-fg">
+          {s.label}
+        </option>
+      ))}
+    </select>
+  );
 }
 
 const STATUS: { value: LeadStatus; label: string }[] = [
@@ -65,6 +95,12 @@ export default function LeadsPage() {
   const [formError, setFormError] = useState<string | null>(null);
   const [fSource, setFSource] = useState("all");
   const [fVertical, setFVertical] = useState("all");
+  // Triage de bandeja: qué leads mostramos según su estado de acción.
+  const [fTriage, setFTriage] = useState<"pendientes" | "cerrados" | "archivados" | "todos">(
+    "pendientes",
+  );
+  const [fStage, setFStage] = useState("all");
+  const [onlyFollowup, setOnlyFollowup] = useState(false);
 
   async function load() {
     const r = await fetch("/api/admin/leads");
@@ -94,6 +130,16 @@ export default function LeadsPage() {
     if (!confirm("¿Eliminar este lead?")) return;
     setLeads((prev) => (prev ? prev.filter((l) => l.id !== id) : prev));
     await fetch(`/api/admin/leads/${id}`, { method: "DELETE" });
+  }
+
+  // Actualiza campos comerciales (pipeline, seguimiento, archivado) con update optimista.
+  async function patchCrm(id: string, crm: Record<string, unknown>) {
+    setLeads((prev) => (prev ? prev.map((l) => (l.id === id ? { ...l, ...crm } : l)) : prev));
+    await fetch(`/api/admin/leads/${id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ crm }),
+    });
   }
 
   async function doAction(id: string, action: string, reason?: string) {
@@ -142,7 +188,7 @@ export default function LeadsPage() {
     return { sources: [...sources], verticals: [...verticals].sort() };
   }, [leads]);
 
-  // Leads que pasan los filtros activos
+  // Capa comercial: fuente + rubro. Alimenta las métricas (no se recorta por triage).
   const filtered = useMemo(() => {
     return (leads ?? []).filter(
       (l) =>
@@ -151,10 +197,48 @@ export default function LeadsPage() {
     );
   }, [leads, fSource, fVertical]);
 
+  const isClosed = (l: Lead) => CLOSED_PIPELINE_STAGES.includes(l.pipeline_stage ?? "nuevo");
+
+  const followupCount = useMemo(
+    () => filtered.filter((l) => l.needs_followup && !l.archived).length,
+    [filtered],
+  );
+
+  const triageCounts = useMemo(() => {
+    let pendientes = 0;
+    let cerrados = 0;
+    let archivados = 0;
+    for (const l of filtered) {
+      if (l.archived) archivados++;
+      else if (isClosed(l)) cerrados++;
+      else pendientes++;
+    }
+    return { pendientes, cerrados, archivados, todos: filtered.length };
+  }, [filtered]);
+
+  // Capa de bandeja: triage + etapa + seguimiento. Alimenta SOLO la tabla.
+  const visible = useMemo(() => {
+    return filtered.filter((l) => {
+      const archived = Boolean(l.archived);
+      const closed = isClosed(l);
+      const triageOk =
+        fTriage === "todos"
+          ? true
+          : fTriage === "archivados"
+            ? archived
+            : fTriage === "cerrados"
+              ? closed && !archived
+              : /* pendientes */ !archived && !closed;
+      const stageOk = fStage === "all" || (l.pipeline_stage ?? "nuevo") === fStage;
+      const followupOk = !onlyFollowup || Boolean(l.needs_followup);
+      return triageOk && stageOk && followupOk;
+    });
+  }, [filtered, fTriage, fStage, onlyFollowup]);
+
   // Orden inteligente: SLA vencido → menos tiempo restante → más reciente
   const sortedLeads = useMemo(() => {
     if (!leads) return null;
-    return filtered
+    return visible
       .map((l) => ({ l, sla: computeSla(l.production_started_at, l.estimated_delivery_at) }))
       .sort((a, b) => {
         if (a.sla.active && b.sla.active) return a.sla.remainingH - b.sla.remainingH;
@@ -163,7 +247,7 @@ export default function LeadsPage() {
         return new Date(b.l.created_at).getTime() - new Date(a.l.created_at).getTime();
       })
       .map((x) => x.l);
-  }, [leads, filtered]);
+  }, [leads, visible]);
 
   const metrics = useMemo(() => {
     const list = filtered;
@@ -253,10 +337,56 @@ export default function LeadsPage() {
         </div>
       )}
 
-      {/* Filtros */}
-      {(filterOptions.sources.length > 0 || filterOptions.verticals.length > 0) && (
-        <div className="mt-6 flex flex-wrap items-center gap-2">
-          <span className="text-xs text-faint">Filtrar:</span>
+      {/* Triage de bandeja: qué requiere acción vs. qué ya está cerrado/archivado */}
+      <div className="mt-6 flex flex-wrap items-center gap-2">
+        <span className="text-xs text-faint">Ver:</span>
+        {(
+          [
+            { key: "pendientes", label: "Pendientes de acción", n: triageCounts.pendientes },
+            { key: "cerrados", label: "Cerrados", n: triageCounts.cerrados },
+            { key: "archivados", label: "Archivados", n: triageCounts.archivados },
+            { key: "todos", label: "Todos", n: triageCounts.todos },
+          ] as const
+        ).map((t) => (
+          <button
+            key={t.key}
+            onClick={() => setFTriage(t.key)}
+            className={`rounded-full px-3 py-1.5 text-xs transition ${
+              fTriage === t.key
+                ? "bg-brand-violet/20 text-brand-violet ring-1 ring-brand-violet/40"
+                : "border border-line text-muted hover:text-fg"
+            }`}
+          >
+            {t.label} <span className="tabular-nums opacity-70">· {t.n}</span>
+          </button>
+        ))}
+        <button
+          onClick={() => setOnlyFollowup((v) => !v)}
+          className={`rounded-full px-3 py-1.5 text-xs transition ${
+            onlyFollowup
+              ? "bg-amber-500/20 text-amber-300 ring-1 ring-amber-500/40"
+              : "border border-line text-muted hover:text-fg"
+          }`}
+          title="Solo los marcados para seguimiento"
+        >
+          ⭐ Seguimiento <span className="tabular-nums opacity-70">· {followupCount}</span>
+        </button>
+      </div>
+
+      {/* Filtros finos: etapa comercial, fuente y rubro */}
+      <div className="mt-2 flex flex-wrap items-center gap-2">
+        <span className="text-xs text-faint">Filtrar:</span>
+        <select
+          value={fStage}
+          onChange={(e) => setFStage(e.target.value)}
+          className="rounded-full border border-line bg-ink/40 px-3 py-1.5 text-xs text-fg outline-none focus:border-brand-violet"
+        >
+          <option value="all">Todas las etapas</option>
+          {PIPELINE_STAGES.map((s) => (
+            <option key={s.key} value={s.key}>{s.label}</option>
+          ))}
+        </select>
+        {filterOptions.sources.length > 0 && (
           <select
             value={fSource}
             onChange={(e) => setFSource(e.target.value)}
@@ -267,6 +397,8 @@ export default function LeadsPage() {
               <option key={s} value={s}>{sourceLabel(s)}</option>
             ))}
           </select>
+        )}
+        {filterOptions.verticals.length > 0 && (
           <select
             value={fVertical}
             onChange={(e) => setFVertical(e.target.value)}
@@ -277,17 +409,23 @@ export default function LeadsPage() {
               <option key={v} value={v}>{v}</option>
             ))}
           </select>
-          {(fSource !== "all" || fVertical !== "all") && (
-            <button
-              onClick={() => { setFSource("all"); setFVertical("all"); }}
-              className="rounded-full px-2 py-1 text-xs text-muted hover:text-fg"
-            >
-              Limpiar ✕
-            </button>
-          )}
-          <span className="text-xs text-faint">· {filtered.length} lead(s)</span>
-        </div>
-      )}
+        )}
+        {(fSource !== "all" || fVertical !== "all" || fStage !== "all" || onlyFollowup || fTriage !== "pendientes") && (
+          <button
+            onClick={() => {
+              setFSource("all");
+              setFVertical("all");
+              setFStage("all");
+              setOnlyFollowup(false);
+              setFTriage("pendientes");
+            }}
+            className="rounded-full px-2 py-1 text-xs text-muted hover:text-fg"
+          >
+            Limpiar ✕
+          </button>
+        )}
+        <span className="text-xs text-faint">· {visible.length} en vista</span>
+      </div>
 
       {/* Métricas comerciales */}
       <div className="mt-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
@@ -343,7 +481,18 @@ export default function LeadsPage() {
                     {l.name}
                   </Link>
                   <div className="mt-1 flex flex-wrap items-center gap-1.5">
-                    <StageBadge stage={l.pipeline_stage} />
+                    <StageSelect
+                      stage={l.pipeline_stage}
+                      onChange={(v) => patchCrm(l.id, { pipeline_stage: v })}
+                    />
+                    {l.needs_followup && (
+                      <span className="rounded-full bg-amber-500/15 px-2 py-0.5 text-[10px] font-medium text-amber-300" title="Marcado para seguimiento">
+                        ⭐ Seguimiento
+                      </span>
+                    )}
+                    {l.archived && (
+                      <span className="rounded-full bg-white/[0.06] px-2 py-0.5 text-[10px] text-faint">Archivado</span>
+                    )}
                     {l.source && <span className="rounded-full bg-white/[0.06] px-2 py-0.5 text-[10px] text-faint">{sourceLabel(l.source)}</span>}
                   </div>
                   {l.company && <div className="mt-0.5 text-xs text-faint">{l.company}</div>}
@@ -472,6 +621,20 @@ export default function LeadsPage() {
                 </Td>
                 <Td>
                   <div className="flex flex-col items-start gap-1.5">
+                    <button
+                      onClick={() => patchCrm(l.id, { needs_followup: !l.needs_followup })}
+                      className={`text-[11px] transition-colors ${
+                        l.needs_followup ? "text-amber-300" : "text-faint hover:text-amber-300"
+                      }`}
+                    >
+                      {l.needs_followup ? "⭐ Quitar seguimiento" : "☆ Marcar seguimiento"}
+                    </button>
+                    <button
+                      onClick={() => patchCrm(l.id, { archived: !l.archived })}
+                      className="text-[11px] text-faint transition-colors hover:text-fg"
+                    >
+                      {l.archived ? "↩ Desarchivar" : "✓ Archivar"}
+                    </button>
                     {l.comprobante_url && (
                       <a
                         href={l.comprobante_url}

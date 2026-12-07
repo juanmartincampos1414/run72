@@ -1,10 +1,21 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import { formatARS } from "@/lib/pricing";
 import { SLA_COLOR, type SlaBucket } from "@/lib/sla";
+import { PIPELINE_STAGES } from "@/lib/types";
+
+function stageLabel(key: string) {
+  return PIPELINE_STAGES.find((s) => s.key === key)?.label ?? key;
+}
 
 type Dashboard = {
+  followup?: {
+    count: number;
+    pending: number;
+    leads: { id: string; name: string; label: string | null; stage: string }[];
+  };
   stages: {
     recibidos: number;
     pendientesPago: number;
@@ -51,6 +62,53 @@ export default function DashboardPage() {
     <div>
       <h1 className="font-display text-2xl font-semibold tracking-tight">Dashboard</h1>
       <p className="mt-1 text-sm text-muted">Métricas, funnel y revenue del negocio.</p>
+
+      {/* Bandeja de seguimiento comercial */}
+      {d.followup && (d.followup.count > 0 || d.followup.pending > 0) && (
+        <div className="mt-6 rounded-2xl border border-amber-500/30 bg-amber-500/[0.04] p-5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="text-sm font-medium text-amber-300">⭐ Requieren acción</p>
+            <Link href="/admin" className="text-xs text-muted hover:text-fg">
+              Ir a Leads ↗
+            </Link>
+          </div>
+          <div className="mt-1 flex flex-wrap gap-6">
+            <span className="text-xs text-muted">
+              <span className="font-display text-xl font-semibold tabular-nums text-amber-300">
+                {d.followup.count}
+              </span>{" "}
+              marcados para seguimiento
+            </span>
+            <span className="text-xs text-muted">
+              <span className="font-display text-xl font-semibold tabular-nums text-fg">
+                {d.followup.pending}
+              </span>{" "}
+              abiertos (sin cerrar)
+            </span>
+          </div>
+          {d.followup.leads.length > 0 && (
+            <div className="mt-3 space-y-1.5">
+              {d.followup.leads.map((l) => (
+                <Link
+                  key={l.id}
+                  href={`/admin/leads/${l.id}`}
+                  className="flex items-center gap-3 rounded-lg px-2 py-1.5 text-sm transition hover:bg-white/[0.04]"
+                >
+                  <span className="min-w-0 flex-1 truncate text-fg">{l.name}</span>
+                  {l.label && (
+                    <span className="hidden max-w-[40%] truncate text-xs text-faint sm:block">
+                      {l.label}
+                    </span>
+                  )}
+                  <span className="shrink-0 rounded-full bg-white/[0.06] px-2 py-0.5 text-[10px] text-muted">
+                    {stageLabel(l.stage)}
+                  </span>
+                </Link>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
 
       {/* Resumen ejecutivo */}
       <div className="mt-6 grid grid-cols-2 gap-3 lg:grid-cols-6">

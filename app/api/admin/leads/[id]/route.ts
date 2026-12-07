@@ -123,15 +123,25 @@ export async function PATCH(
       "project_value",
       "project_cost",
       "vertical",
+      "needs_followup",
+      "archived",
     ];
     const patch: Record<string, unknown> = {};
     for (const k of allowed) {
       if (k in body.crm) {
         const v = (body.crm as Record<string, unknown>)[k];
-        patch[k] = ["acquisition_cost", "project_value", "project_cost"].includes(k)
-          ? Number(v) || 0
-          : v;
+        if (["acquisition_cost", "project_value", "project_cost"].includes(k)) {
+          patch[k] = Number(v) || 0;
+        } else if (["needs_followup", "archived"].includes(k)) {
+          patch[k] = Boolean(v);
+        } else {
+          patch[k] = v;
+        }
       }
+    }
+    // Guardá cuándo se archivó (y limpialo al desarchivar).
+    if ("archived" in patch) {
+      patch.archived_at = patch.archived ? new Date().toISOString() : null;
     }
     if (Object.keys(patch).length === 0) return NextResponse.json({ ok: true });
     const { error } = await supabase.from("leads").update(patch).eq("id", id);

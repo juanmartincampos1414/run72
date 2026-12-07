@@ -7,6 +7,8 @@ export const dynamic = "force-dynamic";
 
 const PAID = ["adelanto_pagado", "en_produccion", "entregado", "cobrado_completo"];
 
+const CLOSED_STAGES = ["ganado", "perdido", "descartado"];
+
 type LeadRow = {
   id: string;
   created_at: string;
@@ -23,6 +25,11 @@ type LeadRow = {
   estimated_delivery_at: string | null;
   payment_status: string | null;
   comprobante_status: string | null;
+  name: string | null;
+  slug: string | null;
+  pipeline_stage: string | null;
+  needs_followup: boolean | null;
+  archived: boolean | null;
 };
 
 type EventRow = { event_type: string; session_id: string | null; metadata: Record<string, unknown> };
@@ -35,7 +42,7 @@ export async function GET() {
   const { data: leadsData } = await supabase
     .from("leads")
     .select(
-      "id, created_at, status, total_ars, deposit_ars, hot, project_label, project_type, addons, microservices_selected, line_items, production_started_at, estimated_delivery_at, payment_status, comprobante_status",
+      "id, created_at, status, total_ars, deposit_ars, hot, project_label, project_type, addons, microservices_selected, line_items, production_started_at, estimated_delivery_at, payment_status, comprobante_status, name, slug, pipeline_stage, needs_followup, archived",
     );
   const leads = (leadsData ?? []) as LeadRow[];
 
@@ -187,7 +194,28 @@ export async function GET() {
       overdue: x.sla.overdue,
     }));
 
+  // Bandeja comercial: qué requiere acción tuya.
+  const activeLeads = leads.filter((l) => !l.archived);
+  const openLeads = activeLeads.filter(
+    (l) => !CLOSED_STAGES.includes(l.pipeline_stage ?? "nuevo"),
+  );
+  const followupLeads = activeLeads
+    .filter((l) => l.needs_followup)
+    .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())
+    .slice(0, 10)
+    .map((l) => ({
+      id: l.id,
+      name: l.name ?? "Sin nombre",
+      label: l.project_label ?? null,
+      stage: l.pipeline_stage ?? "nuevo",
+    }));
+
   return NextResponse.json({
+    followup: {
+      count: activeLeads.filter((l) => l.needs_followup).length,
+      pending: openLeads.length,
+      leads: followupLeads,
+    },
     stages: stageCounts,
     avgRemaining,
     upcoming,

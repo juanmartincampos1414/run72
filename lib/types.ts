@@ -114,6 +114,10 @@ export type Lead = {
   project_value: number | null;
   project_cost: number | null;
   vertical: string | null;
+  // Seguimiento / bandeja comercial
+  needs_followup: boolean | null;
+  archived: boolean | null;
+  archived_at: string | null;
 };
 
 /** Etapas del pipeline comercial de RUN. */
@@ -129,6 +133,9 @@ export const PIPELINE_STAGES: { key: string; label: string; tone: "neutral" | "a
   { key: "perdido", label: "Perdido", tone: "lost" },
   { key: "descartado", label: "Descartado", tone: "lost" },
 ];
+
+/** Etapas comerciales "cerradas": el lead ya no requiere seguimiento activo. */
+export const CLOSED_PIPELINE_STAGES = ["ganado", "perdido", "descartado"];
 
 /** Canales de adquisición. */
 export const LEAD_SOURCES: { key: string; label: string }[] = [
