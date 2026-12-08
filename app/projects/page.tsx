@@ -17,6 +17,13 @@ type Demo = {
 // Agregá acá cada nuevo proyecto. El slug debe coincidir con el rewrite de next.config.ts.
 const DEMOS: Demo[] = [
   {
+    slug: "cerca",
+    nombre: "CERCA · Marketplace de proximidad",
+    tagline: "Comida, comercios del barrio, emprendedores y mandados en una sola app para Berisso: vecino, comercio, repartidor, operador de ciudad y consola multi-ciudad, funcionando en vivo.",
+    estado: "demo",
+    disponible: true,
+  },
+  {
     slug: "hq",
     nombre: "HQ Universitario · EdTech",
     tagline: "App de apoyo universitario: biblioteca por materia en carpetas, apunte PDF en cada clase, racha diaria, alertas antes de cada parcial y modelo freemium con membresía.",
