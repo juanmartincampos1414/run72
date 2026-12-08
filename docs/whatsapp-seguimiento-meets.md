@@ -139,21 +139,36 @@ El link de la videollamada se saca del evento del calendario (`linkDeMeet` en
 `lib/calendar.ts`: `hangoutLink` → `conferenceData` → URL en location/description).
 WhatsApp **no permite texto libre ni botón-URL** en estas plantillas (ya usan botones
 de respuesta rápida), así que el link va como **3ra variable `{{3}}` en el cuerpo**.
-Esto requiere crear una **plantilla nueva** (o editar la actual) y que Meta la **re-apruebe**.
+Esto requiere crear una **plantilla nueva** y que Meta la **apruebe**.
 
-Pasos:
-1. En WhatsApp Manager, creá una plantilla con el mismo formato + una línea con el link.
-   Ejemplo de recordatorio con link (nombre sugerido `recordatorio_meet_link`):
-   ```
-   Hola {{1}} 👋 Te recordamos tu reunión con RUN: {{2}}.
+**Estado (2026-12-08):** la plantilla `recordatorio_meet_link` ya está **creada y
+enviada a revisión** en WhatsApp Manager (UTILITY · Español), con botones
+`Confirmar` · `Reprogramar`. Cuerpo final enviado:
 
-   Entrá por este link: {{3}}
+```
+Hola {{1}}, te recordamos tu reunión del {{2}}.
 
-   ¿Confirmás tu asistencia?
-   ```
-   (mismos botones `Confirmar` · `Reprogramar`; ejemplo `{{3}}` = `https://meet.google.com/abc-defg-hij`).
-2. Cuando quede **aprobada**, seteá en Vercel la env correspondiente con el nombre exacto:
-   `WHATSAPP_TEMPLATE_REMINDER_LINK=recordatorio_meet_link` (y/o `WHATSAPP_TEMPLATE_CONFIRM_LINK`).
+Entrá por este link {{3}}
+
+Si necesitás reprogramarla o cancelarla, avisanos por este medio.
+```
+
+Ejemplos de muestra: `{{1}}`=`Juan`, `{{2}}`=`martes 9 de diciembre, 16:00`,
+`{{3}}`=`https://meet.google.com/abc-defg-hij`.
+
+> ⚠️ **Gotcha del editor de WhatsApp Manager:** las variables son texto `{{n}}` y el
+> editor (a) **recorta el espacio pegado al chip** al insertarlas con "Agregar variable",
+> y (b) **duplica las llaves** si se tipea `{{1}}` a mano. Método que funcionó: tipear el
+> texto sin espacio, insertar la variable con el botón, y después agregar el espacio con
+> teclado (`Left`×5 → `Space` → `Right`×5). Por eso el cuerpo evita `:` pegado a `{{3}}`.
+
+Pasos que faltan:
+1. **Esperar la aprobación de Meta** (de minutos a ~1 día). Ver estado en WhatsApp Manager
+   → Administrar plantillas (`recordatorio_meet_link` → "En revisión" → "Activa").
+2. Cuando quede **aprobada**, seteá en Vercel (Production) la env con el nombre exacto:
+   `WHATSAPP_TEMPLATE_REMINDER_LINK=recordatorio_meet_link`
+   (opcional, si más adelante hacés la variante con link para la confirmación:
+   `WHATSAPP_TEMPLATE_CONFIRM_LINK`). Redeploy para que tome la env.
 3. El cron usa la variante con link **solo** cuando el evento tiene link; si no, cae en la
    plantilla de 2 variables de siempre. Si la env queda vacía, no cambia nada.
 
