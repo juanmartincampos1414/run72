@@ -13,7 +13,7 @@ import { useEffect, useRef } from "react";
  * Vara (ver lib/preview-design.ts): tiene que DESLUMBRAR en 2 segundos. Nunca
  * bajar la calidad de estos efectos.
  */
-export type HeroVariant = "ecg" | "chess" | "red" | "calculo";
+export type HeroVariant = "ecg" | "chess" | "red" | "calculo" | "barrio";
 
 const RUN_PALETTE: [number, number, number][] = [
   [56, 189, 248], // brand-cyan  #38bdf8
@@ -635,6 +635,210 @@ const calculoPainter: HeroPainter = ({ ctx, w, h, colors, seed }) => {
   };
 };
 
+/* ─────────────────────── Barrio / logística local ─────────────────────── */
+
+/**
+ * Plano de una ciudad chica visto desde arriba: manzanas tenues, un río que la
+ * bordea, comercios (acento) y casas (medio) como nodos. Repartos que salen de
+ * un comercio y recorren las calles en L hasta una casa, dejando una estela de
+ * luz; al llegar, la casa "late" con un anillo. Todo es función del tiempo
+ * (sin estado): cada viaje se deriva del seed + índice + ciclo.
+ * Para marketplaces de proximidad, delivery, logística urbana (ej lead CERCA).
+ */
+const barrioPainter: HeroPainter = ({ ctx, w, h, colors, seed }) => {
+  const rgba = (c: RGB, a: number) => `rgba(${c[0]},${c[1]},${c[2]},${a})`;
+  const cMain = colors[0];
+  const cMid = colors[1] ?? colors[0];
+  const cAcc = colors[2] ?? colors[0];
+  const rng = makeRng(seed + 7);
+
+  const cell = w < 640 ? 38 : 48;
+  const cols = Math.ceil(w / cell) + 1;
+  const rows = Math.ceil(h / cell) + 1;
+  const ox = (w - (cols - 1) * cell) / 2;
+  const oy = (h - (rows - 1) * cell) / 2;
+  const P = (i: number, j: number) => ({ x: ox + i * cell, y: oy + j * cell });
+
+  // Río: banda curva que cruza la esquina superior derecha.
+  const riverY = (x: number) => h * 0.08 + (x / w) * h * 0.34 + Math.sin(x / 90 + seed) * 10;
+  const inRiver = (x: number, y: number) => y < riverY(x) - 6;
+
+  // Manzanas "construidas" (relleno tenue) y nodos.
+  const blocks: { x: number; y: number; a: number }[] = [];
+  for (let i = 0; i < cols - 1; i++)
+    for (let j = 0; j < rows - 1; j++) {
+      const p = P(i, j);
+      if (inRiver(p.x + cell / 2, p.y + cell / 2)) continue;
+      if (rng() < 0.62) blocks.push({ x: p.x, y: p.y, a: 0.03 + rng() * 0.05 });
+    }
+
+  type Node = { i: number; j: number };
+  const freeNode = (): Node => {
+    for (let t = 0; t < 40; t++) {
+      const n = { i: 1 + Math.floor(rng() * (cols - 2)), j: 1 + Math.floor(rng() * (rows - 2)) };
+      const p = P(n.i, n.j);
+      if (!inRiver(p.x, p.y) && p.x > 8 && p.x < w - 8 && p.y > 8 && p.y < h - 8) return n;
+    }
+    return { i: Math.floor(cols / 2), j: Math.floor(rows / 2) };
+  };
+  const shops: Node[] = Array.from({ length: w < 640 ? 6 : 10 }, freeNode);
+  const homes: Node[] = Array.from({ length: w < 640 ? 12 : 22 }, freeNode);
+
+  // Viajes concurrentes: cada "carril" k tiene su período; el ciclo c define origen/destino.
+  const LANES = w < 640 ? 4 : 7;
+  const lanePeriod = Array.from({ length: LANES }, (_, k) => 5.5 + ((k * 1.7 + seed) % 3.2));
+  const laneOffset = Array.from({ length: LANES }, (_, k) => (k * 0.37 + seed * 0.11) % 1);
+
+  function trip(k: number, c: number) {
+    const r = makeRng(seed * 31 + k * 977 + c * 131);
+    const s = shops[Math.floor(r() * shops.length)];
+    const d = homes[Math.floor(r() * homes.length)];
+    const horizFirst = r() < 0.5;
+    const a = P(s.i, s.j);
+    const b = P(d.i, d.j);
+    const m = horizFirst ? { x: b.x, y: a.y } : { x: a.x, y: b.y };
+    const l1 = Math.hypot(m.x - a.x, m.y - a.y);
+    const l2 = Math.hypot(b.x - m.x, b.y - m.y);
+    return { a, m, b, l1, l2, len: l1 + l2 || 1, color: r() < 0.5 ? cMain : cAcc };
+  }
+  const at = (t: ReturnType<typeof trip>, u: number) => {
+    const dist = u * t.len;
+    if (dist <= t.l1) {
+      const k = t.l1 ? dist / t.l1 : 1;
+      return { x: t.a.x + (t.m.x - t.a.x) * k, y: t.a.y + (t.m.y - t.a.y) * k };
+    }
+    const k = t.l2 ? (dist - t.l1) / t.l2 : 1;
+    return { x: t.m.x + (t.b.x - t.m.x) * k, y: t.m.y + (t.b.y - t.m.y) * k };
+  };
+
+  function base(time: number) {
+    ctx.fillStyle = "#050608";
+    ctx.fillRect(0, 0, w, h);
+    // manzanas
+    for (const bl of blocks) {
+      ctx.fillStyle = rgba(cMid, bl.a);
+      ctx.fillRect(bl.x + 5, bl.y + 5, cell - 10, cell - 10);
+    }
+    // calles
+    ctx.strokeStyle = rgba(cMid, 0.06);
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    for (let i = 0; i < cols; i++) {
+      const p = P(i, 0);
+      ctx.moveTo(p.x, 0);
+      ctx.lineTo(p.x, h);
+    }
+    for (let j = 0; j < rows; j++) {
+      const p = P(0, j);
+      ctx.moveTo(0, p.y);
+      ctx.lineTo(w, p.y);
+    }
+    ctx.stroke();
+    // río (tapa la grilla) con ondas
+    ctx.fillStyle = "#06121a";
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    for (let x = 0; x <= w; x += 8) ctx.lineTo(x, riverY(x));
+    ctx.lineTo(w, 0);
+    ctx.closePath();
+    ctx.fill();
+    for (let k = 1; k <= 3; k++) {
+      ctx.strokeStyle = rgba(cMid, 0.1 / k);
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      for (let x = 0; x <= w; x += 8) {
+        const y = riverY(x) - k * 12 + Math.sin(x / 40 + time * 0.8 + k) * 2.5;
+        if (x === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+    }
+  }
+
+  function nodes(time: number) {
+    ctx.globalCompositeOperation = "lighter";
+    for (const [idx, n] of homes.entries()) {
+      const p = P(n.i, n.j);
+      const tw = 0.35 + 0.25 * Math.sin(time * 1.3 + idx * 1.7);
+      ctx.fillStyle = rgba(cMid, tw);
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, 2.2, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    for (const n of shops) {
+      const p = P(n.i, n.j);
+      ctx.shadowColor = rgba(cAcc, 0.9);
+      ctx.shadowBlur = 14;
+      ctx.fillStyle = rgba(cAcc, 0.95);
+      ctx.fillRect(p.x - 3.5, p.y - 3.5, 7, 7);
+    }
+    ctx.shadowBlur = 0;
+    ctx.globalCompositeOperation = "source-over";
+  }
+
+  function trips(time: number) {
+    ctx.globalCompositeOperation = "lighter";
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+    for (let k = 0; k < LANES; k++) {
+      const T = lanePeriod[k];
+      const x = time / T + laneOffset[k];
+      const c = Math.floor(x);
+      const ph = x - c; // 0..1 dentro del ciclo
+      const t = trip(k, c);
+      const travel = 0.78; // 78% viajando, el resto: llegada + pausa
+      const u = Math.min(1, ph / travel);
+      const ease = u < 0.5 ? 2 * u * u : 1 - Math.pow(-2 * u + 2, 2) / 2;
+      // estela: últimos ~35% del recorrido hecho
+      const tail = Math.max(0, ease - 0.35);
+      const steps = 22;
+      for (let s = 0; s < steps; s++) {
+        const u0 = tail + ((ease - tail) * s) / steps;
+        const u1 = tail + ((ease - tail) * (s + 1)) / steps;
+        const p0 = at(t, u0);
+        const p1 = at(t, u1);
+        const a = ((s + 1) / steps) * (ph < travel ? 0.85 : Math.max(0, 0.85 - (ph - travel) * 6));
+        ctx.strokeStyle = rgba(t.color, a);
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.moveTo(p0.x, p0.y);
+        ctx.lineTo(p1.x, p1.y);
+        ctx.stroke();
+      }
+      if (ph < travel) {
+        const head = at(t, ease);
+        ctx.shadowColor = rgba(t.color, 1);
+        ctx.shadowBlur = 18;
+        ctx.fillStyle = "#fff";
+        ctx.beginPath();
+        ctx.arc(head.x, head.y, 3.2, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.shadowBlur = 0;
+      } else {
+        // llegada: la casa late con un anillo que se expande
+        const q = (ph - travel) / (1 - travel);
+        ctx.strokeStyle = rgba(t.color, 0.9 * (1 - q));
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(t.b.x, t.b.y, 4 + q * 26, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.fillStyle = rgba(t.color, 1 - q * 0.6);
+        ctx.beginPath();
+        ctx.arc(t.b.x, t.b.y, 3.4, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+    ctx.globalCompositeOperation = "source-over";
+  }
+
+  return (time: number) => {
+    ctx.clearRect(0, 0, w, h);
+    base(time);
+    trips(time);
+    nodes(time);
+  };
+};
+
 /* ───────────────────────────── Registro ───────────────────────────── */
 
 const PAINTERS: Record<HeroVariant, HeroPainter> = {
@@ -642,6 +846,7 @@ const PAINTERS: Record<HeroVariant, HeroPainter> = {
   chess: chessPainter,
   red: redPainter,
   calculo: calculoPainter,
+  barrio: barrioPainter,
 };
 
 export function HeroVisual({
