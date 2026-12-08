@@ -61,6 +61,10 @@ export type CalendarEvent = {
   summary?: string;
   description?: string;
   location?: string;
+  hangoutLink?: string;
+  conferenceData?: {
+    entryPoints?: { entryPointType?: string; uri?: string; label?: string }[];
+  };
   created?: string;
   updated?: string;
   start?: { dateTime?: string; date?: string };
@@ -187,4 +191,24 @@ export function inicioDelEvento(ev: CalendarEvent): Date | null {
   if (!iso) return null;
   const d = new Date(iso);
   return Number.isNaN(d.getTime()) ? null : d;
+}
+
+/**
+ * Link de la videollamada del evento (Google Meet u otra). Orden de preferencia:
+ *   1) hangoutLink (Meet nativo de Google).
+ *   2) conferenceData.entryPoints de tipo "video".
+ *   3) Primer URL de videollamada encontrado en location o description.
+ * Devuelve null si el evento no tiene videollamada (reunión presencial/telefónica).
+ */
+export function linkDeMeet(ev: CalendarEvent): string | null {
+  if (ev.hangoutLink?.trim()) return ev.hangoutLink.trim();
+  const video = ev.conferenceData?.entryPoints?.find(
+    (e) => e.entryPointType === "video" && e.uri,
+  );
+  if (video?.uri?.trim()) return video.uri.trim();
+  const texto = `${ev.location || ""}\n${ev.description || ""}`;
+  const m = texto.match(
+    /https?:\/\/[^\s<>"']*(?:meet\.google\.com|zoom\.us|teams\.microsoft\.com|whereby\.com|meet\.jit\.si)[^\s<>"']*/i,
+  );
+  return m ? m[0] : null;
 }

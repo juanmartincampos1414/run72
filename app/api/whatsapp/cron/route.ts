@@ -8,6 +8,7 @@ import {
   eventosEntre,
   eventosNuevosDesde,
   inicioDelEvento,
+  linkDeMeet,
   nombreDelEvento,
   telefonoDelEvento,
   type CalendarEvent,
@@ -20,6 +21,10 @@ export const dynamic = "force-dynamic";
 const LANG = process.env.WHATSAPP_TEMPLATE_LANG || "es";
 const T_CONFIRM = process.env.WHATSAPP_TEMPLATE_CONFIRM || "confirmacion_reserva";
 const T_REMINDER = process.env.WHATSAPP_TEMPLATE_REMINDER || "recordatorio_meet";
+// Variantes con link de Meet como 3ra variable {{3}}. Vacío = no usar (comportamiento actual).
+// Setear SOLO cuando la plantilla con {{3}} esté aprobada en Meta.
+const T_CONFIRM_LINK = process.env.WHATSAPP_TEMPLATE_CONFIRM_LINK || "";
+const T_REMINDER_LINK = process.env.WHATSAPP_TEMPLATE_REMINDER_LINK || "";
 const CONFIRM_MIN_MIN = Number(process.env.BOOKING_CONFIRM_MIN_MIN || "10"); // esperar al menos N min tras agendar
 const CONFIRM_MAX_MIN = Number(process.env.BOOKING_CONFIRM_MAX_MIN || "120"); // no confirmar reservas más viejas
 const REMINDER_BEFORE_MIN = Number(process.env.REMINDER_MINUTES_BEFORE || "30"); // recordar N min antes
@@ -39,13 +44,34 @@ const fechaLegible = (d: Date) =>
     timeZone: "America/Argentina/Buenos_Aires",
   }).format(d);
 
-type Datos = { phone: string; inicio: Date; nombre: string; created: Date | null };
+type Datos = { phone: string; inicio: Date; nombre: string; created: Date | null; link: string | null };
 
 function datos(ev: CalendarEvent): Datos | null {
   const inicio = inicioDelEvento(ev);
   const phone = normalizarTelefono(telefonoDelEvento(ev));
   if (!inicio || !phone) return null;
-  return { phone, inicio, nombre: nombreDelEvento(ev), created: creacionDelEvento(ev) };
+  return {
+    phone,
+    inicio,
+    nombre: nombreDelEvento(ev),
+    created: creacionDelEvento(ev),
+    link: linkDeMeet(ev),
+  };
+}
+
+/**
+ * Elige plantilla y variables: si el evento tiene link de Meet Y existe la variante
+ * con link aprobada ({{3}}), la usa; si no, cae en la plantilla base de 2 variables.
+ */
+function plantillaYVars(
+  d: Datos,
+  base: string,
+  conLink: string,
+): { template: string; variables: string[] } {
+  if (d.link && conLink) {
+    return { template: conLink, variables: [d.nombre, fechaLegible(d.inicio), d.link] };
+  }
+  return { template: base, variables: [d.nombre, fechaLegible(d.inicio)] };
 }
 
 /**
@@ -84,10 +110,12 @@ async function enviar(
   filaId: string,
   campo: "booking_confirm" | "reminder30",
   d: Datos,
-  template: string,
+  base: string,
+  conLink: string,
 ): Promise<"ok" | string> {
   try {
-    const wamid = await enviarPlantilla(d.phone, template, LANG, [d.nombre, fechaLegible(d.inicio)]);
+    const { template, variables } = plantillaYVars(d, base, conLink);
+    const wamid = await enviarPlantilla(d.phone, template, LANG, variables);
     await supabase
       .from("meeting_reminders")
       .update({ [`${campo}_wamid`]: wamid, updated_at: new Date().toISOString() })
@@ -179,7 +207,8 @@ export async function GET(req: Request) {
         const filaId = await reclamarReprogramacion(supabase, ev, d, fila!.meet_at as string);
         if (!filaId) continue; // otra corrida ya la tomó
         try {
-          const wamid = await enviarPlantilla(d.phone, T_CONFIRM, LANG, [d.nombre, fechaLegible(d.inicio)]);
+          const { template, variables } = plantillaYVars(d, T_CONFIRM, T_CONFIRM_LINK);
+          const wamid = await enviarPlantilla(d.phone, template, LANG, variables);
           await supabase
             .from("meeting_reminders")
             .update({ booking_confirm_wamid: wamid, updated_at: new Date().toISOString() })
@@ -202,7 +231,7 @@ export async function GET(req: Request) {
       if (edadMin < CONFIRM_MIN_MIN || edadMin > CONFIRM_MAX_MIN) continue;
       const nueva = await reclamar(supabase, ev, d, "booking_confirm");
       if (!nueva) continue;
-      const r = await enviar(supabase, nueva, "booking_confirm", d, T_CONFIRM);
+      const r = await enviar(supabase, nueva, "booking_confirm", d, T_CONFIRM, T_CONFIRM_LINK);
       if (r === "ok") res.confirmaciones++;
       else res.errores.push(`confirm ${ev.id}: ${r}`);
     }
@@ -218,7 +247,7 @@ export async function GET(req: Request) {
       if (!d) continue;
       const fila = await reclamar(supabase, ev, d, "reminder30");
       if (!fila) continue;
-      const r = await enviar(supabase, fila, "reminder30", d, T_REMINDER);
+      const r = await enviar(supabase, fila, "reminder30", d, T_REMINDER, T_REMINDER_LINK);
       if (r === "ok") res.recordatorios++;
       else res.errores.push(`recordatorio ${ev.id}: ${r}`);
     }

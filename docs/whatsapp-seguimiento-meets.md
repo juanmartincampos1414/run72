@@ -101,6 +101,8 @@ El **tracking automático** de confirmaciones (webhook + App Secret + App dedica
 | `CRON_SECRET` | String propio; protege el endpoint del cron | sí |
 | `WHATSAPP_TEMPLATE_CONFIRM` | Plantilla de confirmación (default `confirmacion_reserva`) | no |
 | `WHATSAPP_TEMPLATE_REMINDER` | Plantilla de recordatorio (default `recordatorio_meet`) | no |
+| `WHATSAPP_TEMPLATE_CONFIRM_LINK` | Variante de confirmación con link de Meet en `{{3}}` (vacío = no usar) | no |
+| `WHATSAPP_TEMPLATE_REMINDER_LINK` | Variante de recordatorio con link de Meet en `{{3}}` (vacío = no usar) | no |
 | `WHATSAPP_TEMPLATE_LANG` | Idioma de las plantillas (default `es`) | no |
 | `BOOKING_CONFIRM_MIN_MIN` | Min. minutos tras agendar antes de confirmar (default `10`) | no |
 | `BOOKING_CONFIRM_MAX_MIN` | Máx. minutos tras agendar para confirmar (default `120`) | no |
@@ -130,6 +132,33 @@ Hola {{1}} 👋 Te recordamos tu reunión con RUN: {{2}}.
 
 El cron envía dos variables: `{{1}}` = nombre, `{{2}}` = fecha/hora legible.
 El webhook (fase 2) interpreta **Confirmar** → `confirmed` y **Reprogramar** → `reschedule`.
+
+### Opcional — incluir el link de Meet en el mensaje (`{{3}}`)
+
+El link de la videollamada se saca del evento del calendario (`linkDeMeet` en
+`lib/calendar.ts`: `hangoutLink` → `conferenceData` → URL en location/description).
+WhatsApp **no permite texto libre ni botón-URL** en estas plantillas (ya usan botones
+de respuesta rápida), así que el link va como **3ra variable `{{3}}` en el cuerpo**.
+Esto requiere crear una **plantilla nueva** (o editar la actual) y que Meta la **re-apruebe**.
+
+Pasos:
+1. En WhatsApp Manager, creá una plantilla con el mismo formato + una línea con el link.
+   Ejemplo de recordatorio con link (nombre sugerido `recordatorio_meet_link`):
+   ```
+   Hola {{1}} 👋 Te recordamos tu reunión con RUN: {{2}}.
+
+   Entrá por este link: {{3}}
+
+   ¿Confirmás tu asistencia?
+   ```
+   (mismos botones `Confirmar` · `Reprogramar`; ejemplo `{{3}}` = `https://meet.google.com/abc-defg-hij`).
+2. Cuando quede **aprobada**, seteá en Vercel la env correspondiente con el nombre exacto:
+   `WHATSAPP_TEMPLATE_REMINDER_LINK=recordatorio_meet_link` (y/o `WHATSAPP_TEMPLATE_CONFIRM_LINK`).
+3. El cron usa la variante con link **solo** cuando el evento tiene link; si no, cae en la
+   plantilla de 2 variables de siempre. Si la env queda vacía, no cambia nada.
+
+> Si el evento no tiene videollamada (reunión presencial/telefónica), el link es `null`
+> y se manda la plantilla base — nunca se envía una variable vacía.
 
 ---
 
