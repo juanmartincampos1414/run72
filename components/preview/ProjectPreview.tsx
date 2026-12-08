@@ -57,6 +57,7 @@ type Brand = {
   mid?: string; //                                       → --color-brand-blue
   accent?: string; //                                    → --color-brand-violet
   heroVariant?: HeroVariant; // efecto animado del hero por rubro (default "ecg" / salud)
+  theme?: "light"; // fondo claro (tokens en .run-light de globals.css); default oscuro
 };
 
 /** Convierte "#eb5e21" a "235,94,33" para usar en rgba() del hero/glow. */
@@ -159,7 +160,7 @@ export function ProjectPreview({ leadId }: { leadId: string }) {
   }
 
   return (
-    <div id="top" className="min-h-screen" style={brandStyle}>
+    <div id="top" className={cn("min-h-screen", brand?.theme === "light" && "run-light")} style={brandStyle}>
       <header className="sticky top-0 z-30 border-b border-line bg-ink/80 backdrop-blur">
         <div className="container-x flex items-center justify-between py-3.5">
           {/* Esta página la ve el cliente: el logo y "Volver" NO salen al sitio de
@@ -223,16 +224,23 @@ export function ProjectPreview({ leadId }: { leadId: string }) {
                 variant={brand?.heroVariant ?? "ecg"}
                 className="absolute inset-0 h-full w-full opacity-95"
               />
-              {/* Glow de marca para dar profundidad */}
-              <div
+              {/* Glow de marca para dar profundidad (sólo en tema oscuro) */}
+              {brand?.theme !== "light" && <div
                 className="pointer-events-none absolute -right-20 top-1/2 h-[520px] w-[520px] -translate-y-1/2 rounded-full opacity-50 blur-3xl"
                 style={{
                   background: `radial-gradient(circle, rgba(${glowRgb[0]},${glowRgb[1]},${glowRgb[2]},0.35), rgba(${glowRgb[0]},${glowRgb[1]},${glowRgb[2]},0.12) 55%, transparent 70%)`,
                 }}
-              />
+              />}
               {/* Overlays para legibilidad del texto */}
-              <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-ink via-ink/75 to-ink/10" />
-              <div className="pointer-events-none absolute inset-x-0 bottom-0 h-40 bg-gradient-to-t from-ink to-transparent" />
+              <div
+                className={cn(
+                  "pointer-events-none absolute inset-0 bg-gradient-to-r",
+                  brand?.theme === "light"
+                    ? "from-ink from-30% via-ink/70 via-45% to-transparent to-60%"
+                    : "from-ink via-ink/75 to-ink/10",
+                )}
+              />
+              <div className={cn("pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-ink to-transparent", brand?.theme === "light" ? "h-12" : "h-40")} />
               <div className="container-x relative py-20 md:py-28">
                 <motion.div
                   initial={{ opacity: 0, y: 20 }}
@@ -659,7 +667,7 @@ function Centered({ title, text, spinner }: { title: string; text: string; spinn
   return (
     <div className="mx-auto max-w-md py-20 text-center">
       {spinner && (
-        <div className="mx-auto mb-5 h-1 w-44 overflow-hidden rounded-full bg-white/[0.06]">
+        <div className="mx-auto mb-5 h-1 w-44 overflow-hidden rounded-full bg-fg/[0.06]">
           <motion.div
             className="h-full w-1/3 rounded-full bg-gradient-to-r from-brand-cyan to-brand-violet"
             animate={{ x: ["-100%", "300%"] }}

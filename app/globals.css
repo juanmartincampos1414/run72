@@ -397,3 +397,23 @@
   background: var(--color-ink);
   color: var(--color-fg);
 }
+
+/* ------------------------------------------------------------------ *
+ * Propuesta en tema claro (leads.brand.theme = "light").
+ * Mismo truco que .run-cotizar: redefine los tokens --color-* sólo dentro
+ * del root de la propuesta. Los --color-brand-* los pone el brand del lead.
+ * ------------------------------------------------------------------ */
+.run-light {
+  --color-ink: #fbf8ef;
+  --color-ink-soft: #f4efe1;
+  --color-surface: #ffffff;
+  --color-surface-2: #f6f2e6;
+  --color-line: rgba(16, 28, 84, 0.10);
+  --color-line-strong: rgba(16, 28, 84, 0.18);
+  --color-fg: #101c54;
+  --color-muted: #4a5478;
+  --color-faint: #7a829e;
+  color-scheme: light;
+  background: var(--color-ink);
+  color: var(--color-fg);
+}

@@ -13,7 +13,7 @@ import { useEffect, useRef } from "react";
  * Vara (ver lib/preview-design.ts): tiene que DESLUMBRAR en 2 segundos. Nunca
  * bajar la calidad de estos efectos.
  */
-export type HeroVariant = "ecg" | "chess" | "red" | "calculo" | "barrio";
+export type HeroVariant = "ecg" | "chess" | "red" | "calculo" | "barrio" | "berisso";
 
 const RUN_PALETTE: [number, number, number][] = [
   [56, 189, 248], // brand-cyan  #38bdf8
@@ -839,6 +839,469 @@ const barrioPainter: HeroPainter = ({ ctx, w, h, colors, seed }) => {
   };
 };
 
+/* ───────────────────────────── Berisso (bandera + mapa) ─────────────────────────────
+ * Para fondo CLARO (brand.theme = "light"). El escudo de la bandera de Berisso
+ * cobra vida: sol con su corona de hojas girando, el río con olas, el barco rojo
+ * meciéndose y la chimenea echando humo. Alrededor, los barrios aparecen como
+ * pines y se conectan al escudo y entre sí con viajes en los colores de la bandera.
+ * Colores fijos de la bandera (no usa la paleta del cliente).
+ */
+function berissoPainter({ ctx, w, h, seed }: PainterCtx) {
+  const NAVY: RGB = [16, 28, 84];
+  const SKY: RGB = [58, 160, 226];
+  const SUN: RGB = [255, 222, 20];
+  const GREEN: RGB = [47, 155, 58];
+  const RED: RGB = [227, 18, 27];
+  const rgba = (c: RGB, a: number) => `rgba(${c[0]},${c[1]},${c[2]},${a})`;
+  const clamp01 = (x: number) => Math.max(0, Math.min(1, x));
+  const easeOutBack = (x: number) => {
+    const c1 = 1.70158, c3 = c1 + 1;
+    return 1 + c3 * Math.pow(x - 1, 3) + c1 * Math.pow(x - 1, 2);
+  };
+  const rand = makeRng(Math.floor(seed * 1000) + 77);
+
+  const wide = w >= 760;
+  const cx = wide ? w * 0.74 : w * 0.5;
+  const cy = h * 0.5;
+  const R = wide ? Math.min(h * 0.3, w * 0.17) : Math.min(h * 0.28, w * 0.34);
+  const hy = R * 0.1; // horizonte dentro del escudo
+
+  // Barrios en coordenadas relativas al escudo (unidades de R), geografía aproximada:
+  // río al NE, Ensenada al N/NO, La Plata al SO.
+  type Pin = { name: string; dx: number; dy: number; c: RGB; big?: boolean };
+  const PINS: Pin[] = [
+    { name: "Ensenada", dx: -1.25, dy: -0.95, c: SKY, big: true },
+    { name: "La Plata", dx: -1.3, dy: 0.72, c: GREEN, big: true },
+    { name: "Villa Argüello", dx: -1.3, dy: -0.15, c: RED },
+    { name: "Villa San Carlos", dx: -0.95, dy: 1.3, c: SKY },
+    { name: "Barrio Obrero", dx: -0.2, dy: 1.42, c: GREEN },
+    { name: "El Carmen", dx: 0.9, dy: 1.25, c: RED },
+    { name: "Los Talas", dx: 1.5, dy: 0.55, c: GREEN },
+    { name: "Isla Paulino", dx: 1.45, dy: -0.6, c: SKY },
+    { name: "Villa Zula", dx: 0.95, dy: -1.22, c: RED },
+  ];
+  const pts = PINS.map((p) => ({ ...p, x: cx + p.dx * R, y: cy + p.dy * R }));
+
+  // Aristas: -1 = escudo (Berisso). Todas al escudo + algunas entre barrios.
+  const EDGES: [number, number][] = [
+    ...pts.map((_, i) => [-1, i] as [number, number]),
+    [0, 2], [2, 1], [1, 3], [3, 4], [4, 5], [5, 6], [6, 7], [7, 8], [0, 8],
+  ];
+  const EDGE_C: RGB[] = [RED, SKY, GREEN, [230, 170, 0]];
+  const pinAppear = (i: number) => 0.9 + i * 0.16;
+
+  function endpoint(i: number, toward: { x: number; y: number }) {
+    if (i >= 0) return pts[i];
+    const a = Math.atan2(toward.y - cy, toward.x - cx);
+    return { x: cx + Math.cos(a) * R * 1.06, y: cy + Math.sin(a) * R * 1.06 };
+  }
+  function ctrl(a: { x: number; y: number }, b: { x: number; y: number }, k: number) {
+    const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
+    const dx = b.x - a.x, dy = b.y - a.y;
+    const bend = (k % 2 ? 0.18 : -0.18);
+    return { x: mx - dy * bend, y: my + dx * bend };
+  }
+  function qpt(a: { x: number; y: number }, c: { x: number; y: number }, b: { x: number; y: number }, u: number) {
+    const v = 1 - u;
+    return { x: v * v * a.x + 2 * v * u * c.x + u * u * b.x, y: v * v * a.y + 2 * v * u * c.y + u * u * b.y };
+  }
+
+  // Hojitas y papelitos flotando, en colores de la bandera.
+  const FLOAT = Array.from({ length: 16 }, (_, i) => ({
+    x: rand() * w,
+    y: rand() * h,
+    s: 4 + rand() * 6,
+    sp: 6 + rand() * 14,
+    rot: rand() * Math.PI * 2,
+    c: [SUN, SKY, GREEN, RED][i % 4] as RGB,
+    leaf: i % 2 === 0,
+  }));
+
+  function leafPath(L: number) {
+    const W = L * 0.42;
+    ctx.beginPath();
+    ctx.moveTo(-0.45 * L, 0);
+    ctx.bezierCurveTo(-0.25 * L, -W, 0.3 * L, -W * 0.8, 0.55 * L, 0);
+    ctx.bezierCurveTo(0.3 * L, W * 0.8, -0.25 * L, W, -0.45 * L, 0);
+    ctx.closePath();
+  }
+
+  function background(t: number) {
+    const g = ctx.createLinearGradient(0, 0, w, h);
+    g.addColorStop(0, "#fbf8ef");
+    g.addColorStop(1, "#eef6fb");
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, w, h);
+
+    // Río de la Plata arriba a la derecha, con olas.
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(w * 0.5, 0);
+    for (let x = w * 0.5; x <= w + 10; x += 10) {
+      const k = (x - w * 0.5) / (w * 0.5);
+      const y = h * (0.06 + k * k * 0.32) + Math.sin(x * 0.012 + t * 0.8) * 6;
+      ctx.lineTo(x, y);
+    }
+    ctx.lineTo(w, 0);
+    ctx.closePath();
+    const rg = ctx.createLinearGradient(w, 0, w * 0.6, h * 0.4);
+    rg.addColorStop(0, rgba(SKY, 0.28));
+    rg.addColorStop(1, rgba(SKY, 0.06));
+    ctx.fillStyle = rg;
+    ctx.fill();
+    ctx.clip();
+    ctx.strokeStyle = rgba([255, 255, 255], 0.7);
+    ctx.lineWidth = 1.5;
+    for (let r = 0; r < 6; r++) {
+      ctx.beginPath();
+      for (let x = w * 0.5; x <= w; x += 8) {
+        const y = r * 26 + 14 + Math.sin(x * 0.03 + t * 1.4 + r) * 3;
+        x === w * 0.5 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+      }
+      ctx.setLineDash([14, 22]);
+      ctx.lineDashOffset = -t * 18 - r * 9;
+      ctx.stroke();
+    }
+    ctx.setLineDash([]);
+    ctx.restore();
+
+    // Trama de mapa: puntitos de manzanas.
+    ctx.fillStyle = rgba(NAVY, 0.07);
+    for (let y = 18; y < h; y += 28) for (let x = 18 + ((y / 28) % 2) * 14; x < w; x += 28) {
+      ctx.fillRect(x, y, 2, 2);
+    }
+
+    // Papelitos flotando.
+    for (const f of FLOAT) {
+      const y = ((f.y - t * f.sp) % (h + 40) + h + 40) % (h + 40) - 20;
+      const x = f.x + Math.sin(t * 0.6 + f.rot) * 18;
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(f.rot + t * 0.5);
+      ctx.fillStyle = rgba(f.c, 0.55);
+      if (f.leaf) { leafPath(f.s * 2.2); ctx.fill(); } else ctx.fillRect(-f.s / 2, -f.s / 4, f.s, f.s / 2);
+      ctx.restore();
+    }
+  }
+
+  function edges(t: number) {
+    EDGES.forEach(([a, b], k) => {
+      const start = Math.max(a >= 0 ? pinAppear(a) : 0.6, pinAppear(b)) + 0.15;
+      const grow = clamp01((t - start) / 0.7);
+      if (grow <= 0) return;
+      const pb = pts[b];
+      const A = endpoint(a, pb);
+      const B = a >= 0 ? pb : pb;
+      const C = ctrl(A, B, k);
+      // Línea punteada que se dibuja
+      ctx.beginPath();
+      const N = 28;
+      for (let s = 0; s <= N * grow; s++) {
+        const p = qpt(A, C, B, s / N);
+        s === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y);
+      }
+      ctx.strokeStyle = rgba(NAVY, a < 0 ? 0.22 : 0.14);
+      ctx.lineWidth = a < 0 ? 1.6 : 1.2;
+      ctx.setLineDash([5, 6]);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      if (grow < 1) return;
+
+      // Viaje: va y viene entre el escudo y el barrio.
+      const c = EDGE_C[k % EDGE_C.length];
+      const P = 2.6 + (k % 4) * 0.55;
+      const raw = ((t - start + k * 0.37) / P) % 1;
+      const u = k % 2 ? 1 - raw : raw;
+      for (let j = 7; j >= 0; j--) {
+        const uu = k % 2 ? Math.min(1, u + j * 0.018) : Math.max(0, u - j * 0.018);
+        const p = qpt(A, C, B, uu);
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, j === 0 ? 4.2 : 3.2 - j * 0.3, 0, Math.PI * 2);
+        ctx.fillStyle = rgba(c, j === 0 ? 1 : 0.35 - j * 0.04);
+        ctx.fill();
+      }
+      const head = qpt(A, C, B, u);
+      ctx.beginPath();
+      ctx.arc(head.x, head.y, 4.2, 0, Math.PI * 2);
+      ctx.strokeStyle = "#fff";
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+      // Llegada: anillo en el destino
+      if (raw > 0.88) {
+        const dest = k % 2 ? A : B;
+        const q = (raw - 0.88) / 0.12;
+        ctx.beginPath();
+        ctx.arc(dest.x, dest.y, 6 + q * 16, 0, Math.PI * 2);
+        ctx.strokeStyle = rgba(c, 0.5 * (1 - q));
+        ctx.lineWidth = 2;
+        ctx.stroke();
+      }
+    });
+  }
+
+  function emblem(t: number) {
+    const e = easeOutBack(clamp01((t - 0.1) / 0.9));
+    if (e <= 0) return;
+
+    // Ondas que salen del escudo (la ciudad conectándose)
+    for (let r = 0; r < 3; r++) {
+      const q = ((t * 0.32 + r / 3) % 1);
+      ctx.beginPath();
+      ctx.arc(cx, cy, R * (1.05 + q * 0.75), 0, Math.PI * 2);
+      ctx.strokeStyle = rgba(SKY, 0.35 * (1 - q) * clamp01(t - 1));
+      ctx.lineWidth = 2;
+      ctx.stroke();
+    }
+
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.scale(e, e);
+
+    // Sombra
+    ctx.save();
+    ctx.shadowColor = rgba(NAVY, 0.25);
+    ctx.shadowBlur = 40;
+    ctx.shadowOffsetY = 14;
+    ctx.beginPath();
+    ctx.arc(0, 0, R, 0, Math.PI * 2);
+    ctx.fillStyle = "#fff";
+    ctx.fill();
+    ctx.restore();
+
+    // Interior del escudo
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(0, 0, R, 0, Math.PI * 2);
+    ctx.clip();
+    ctx.fillStyle = rgba(SKY, 1);
+    ctx.fillRect(-R, -R, 2 * R, R + hy);
+    ctx.fillStyle = rgba(GREEN, 1);
+    ctx.fillRect(-R, hy, 2 * R, R);
+
+    // Corona de hojas girando
+    const N = 20;
+    const ringR = R * 0.74;
+    for (let i = 0; i < N; i++) {
+      const appear = clamp01((t - 0.45 - i * 0.035) / 0.35);
+      if (appear <= 0) continue;
+      const a = (i / N) * Math.PI * 2 + t * 0.1;
+      ctx.save();
+      ctx.translate(Math.cos(a) * ringR, hy * 0.4 + Math.sin(a) * ringR);
+      ctx.rotate(a);
+      const s = easeOutBack(appear) * (1 + 0.07 * Math.sin(t * 2.2 + i));
+      ctx.scale(s, s);
+      leafPath(R * 0.24);
+      ctx.fillStyle = rgba(SUN, 1);
+      ctx.fill();
+      ctx.strokeStyle = "rgba(205,160,0,0.9)";
+      ctx.lineWidth = 1;
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(-R * 0.09, 0);
+      ctx.lineTo(R * 0.1, 0);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Sol (mitad de arriba) y río (mitad de abajo)
+    const sr = R * 0.56;
+    ctx.beginPath();
+    ctx.arc(0, hy, sr, Math.PI, 0);
+    ctx.closePath();
+    ctx.fillStyle = rgba(SUN, 1);
+    ctx.fill();
+    ctx.save();
+    ctx.globalCompositeOperation = "lighter";
+    ctx.beginPath();
+    ctx.arc(0, hy, sr * (0.7 + 0.08 * Math.sin(t * 1.5)), Math.PI, 0);
+    ctx.fillStyle = "rgba(255,255,200,0.18)";
+    ctx.fill();
+    ctx.restore();
+
+    ctx.beginPath();
+    for (let x = -sr; x <= sr; x += 3) {
+      const y = hy + Math.sin(x * 0.09 + t * 2.4) * R * 0.018;
+      x === -sr ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+    }
+    ctx.arc(0, hy, sr, 0, Math.PI);
+    ctx.closePath();
+    ctx.fillStyle = rgba(NAVY, 1);
+    ctx.fill();
+    // reflejos en el agua
+    ctx.strokeStyle = "rgba(255,255,255,0.35)";
+    ctx.lineWidth = 1.4;
+    for (let r = 1; r <= 3; r++) {
+      const yy = hy + r * R * 0.1;
+      const half = Math.sqrt(Math.max(0, sr * sr - (yy - hy) ** 2)) * 0.7;
+      ctx.setLineDash([R * 0.08, R * 0.1]);
+      ctx.lineDashOffset = -t * 20 * (r % 2 ? 1 : -1);
+      ctx.beginPath();
+      ctx.moveTo(-half, yy);
+      ctx.lineTo(half, yy);
+      ctx.stroke();
+    }
+    ctx.setLineDash([]);
+
+    // Chimenea (el frigorífico) y humo
+    const chX = R * 0.05, chW = R * 0.11, chTop = hy - R * 0.46;
+    for (let p = 0; p < 6; p++) {
+      const q = ((t * 0.35 + p / 6) % 1);
+      const px = chX + chW / 2 + q * R * 0.32 + Math.sin(t + p) * R * 0.02;
+      const py = chTop - q * R * 0.42;
+      ctx.beginPath();
+      ctx.arc(px, py, R * (0.035 + q * 0.07), 0, Math.PI * 2);
+      ctx.fillStyle = `rgba(255,255,255,${0.75 * (1 - q)})`;
+      ctx.fill();
+    }
+    ctx.beginPath();
+    ctx.moveTo(chX, hy);
+    ctx.lineTo(chX + R * 0.01, chTop);
+    ctx.lineTo(chX + chW - R * 0.01, chTop);
+    ctx.lineTo(chX + chW, hy);
+    ctx.closePath();
+    ctx.fillStyle = rgba(RED, 1);
+    ctx.fill();
+    ctx.fillStyle = "rgba(120,0,0,0.35)";
+    ctx.fillRect(chX + R * 0.01, chTop + R * 0.04, chW - R * 0.02, R * 0.025);
+
+    // Barco meciéndose
+    ctx.save();
+    ctx.translate(-R * 0.04, hy + R * 0.02 + Math.sin(t * 1.7) * R * 0.022);
+    ctx.rotate(Math.sin(t * 1.2) * 0.05);
+    ctx.fillStyle = rgba(RED, 1);
+    ctx.strokeStyle = "rgba(140,0,8,0.9)";
+    ctx.lineWidth = Math.max(1, R * 0.012);
+    // cabina
+    ctx.beginPath();
+    ctx.roundRect(-R * 0.16, -R * 0.2, R * 0.2, R * 0.12, R * 0.02);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = "rgba(255,255,255,0.9)";
+    ctx.fillRect(-R * 0.12, -R * 0.17, R * 0.045, R * 0.04);
+    ctx.fillRect(-R * 0.055, -R * 0.17, R * 0.045, R * 0.04);
+    // casco
+    ctx.beginPath();
+    ctx.moveTo(-R * 0.3, -R * 0.09);
+    ctx.lineTo(R * 0.3, -R * 0.13);
+    ctx.lineTo(R * 0.2, R * 0.05);
+    ctx.lineTo(-R * 0.22, R * 0.05);
+    ctx.closePath();
+    ctx.fillStyle = rgba(RED, 1);
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+
+    ctx.restore(); // clip
+
+    // Aro rojo y filete blanco
+    ctx.beginPath();
+    ctx.arc(0, 0, R, 0, Math.PI * 2);
+    ctx.strokeStyle = rgba(RED, 1);
+    ctx.lineWidth = R * 0.06;
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(0, 0, R * 1.05, 0, Math.PI * 2);
+    ctx.strokeStyle = "#fff";
+    ctx.lineWidth = R * 0.03;
+    ctx.stroke();
+    // órbita punteada girando
+    ctx.beginPath();
+    ctx.arc(0, 0, R * 1.14, 0, Math.PI * 2);
+    ctx.setLineDash([3, 9]);
+    ctx.lineDashOffset = -t * 12;
+    ctx.strokeStyle = rgba(NAVY, 0.35);
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    ctx.restore();
+
+    // Cartel BERISSO
+    const lab = clamp01((t - 1.1) / 0.5);
+    if (lab > 0) {
+      ctx.save();
+      ctx.globalAlpha = lab;
+      ctx.font = `800 ${Math.round(Math.max(12, R * 0.1))}px ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif`;
+      const txt = "BERISSO";
+      const tw = ctx.measureText(txt).width + R * 0.22;
+      const th = Math.max(24, R * 0.18);
+      const ly = cy - R * 1.2 - th / 2 - (1 - lab) * 10;
+      ctx.beginPath();
+      ctx.roundRect(cx - tw / 2, ly - th / 2, tw, th, th / 2);
+      ctx.fillStyle = rgba(NAVY, 1);
+      ctx.fill();
+      ctx.fillStyle = "#fff";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(txt, cx, ly + 1);
+      ctx.restore();
+    }
+  }
+
+  function pins(t: number) {
+    ctx.font = `600 12px ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif`;
+    ctx.textBaseline = "middle";
+    pts.forEach((p, i) => {
+      const a = clamp01((t - pinAppear(i)) / 0.5);
+      if (a <= 0) return;
+      const s = easeOutBack(a);
+      const pr = p.big ? 9 : 7;
+      // latido suave
+      const beat = 1 + 0.12 * Math.max(0, Math.sin(t * 2 + i * 0.9)) ** 8;
+      ctx.save();
+      ctx.translate(p.x, p.y);
+      ctx.scale(s * beat, s * beat);
+      ctx.beginPath();
+      ctx.arc(0, 0, pr + 3, 0, Math.PI * 2);
+      ctx.fillStyle = rgba(p.c, 0.18);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(0, 0, pr, 0, Math.PI * 2);
+      ctx.fillStyle = "#fff";
+      ctx.fill();
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = rgba(p.c, 1);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(0, 0, pr * 0.38, 0, Math.PI * 2);
+      ctx.fillStyle = rgba(NAVY, 1);
+      ctx.fill();
+      ctx.restore();
+
+      // etiqueta
+      ctx.save();
+      ctx.globalAlpha = a;
+      ctx.font = `${p.big ? 700 : 600} ${p.big ? 13 : 12}px ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif`;
+      const tw = ctx.measureText(p.name).width;
+      const padX = 8, bh = 22;
+      let lx = p.x + pr + 8;
+      if (lx + tw + padX * 2 > w - 6) lx = p.x - pr - 8 - tw - padX * 2;
+      ctx.beginPath();
+      ctx.roundRect(lx, p.y - bh / 2, tw + padX * 2, bh, 11);
+      ctx.fillStyle = "rgba(255,255,255,0.92)";
+      ctx.shadowColor = rgba(NAVY, 0.12);
+      ctx.shadowBlur = 8;
+      ctx.shadowOffsetY = 2;
+      ctx.fill();
+      ctx.shadowColor = "transparent";
+      ctx.fillStyle = rgba(NAVY, 0.92);
+      ctx.textAlign = "left";
+      ctx.fillText(p.name, lx + padX, p.y + 1);
+      ctx.restore();
+    });
+  }
+
+  return (time: number) => {
+    // reduced-motion pinta un solo frame con time=0: mostrar todo armado.
+    const t = time === 0 ? 30 : time;
+    ctx.clearRect(0, 0, w, h);
+    background(t);
+    edges(t);
+    emblem(t);
+    pins(t);
+  };
+}
+
 /* ───────────────────────────── Registro ───────────────────────────── */
 
 const PAINTERS: Record<HeroVariant, HeroPainter> = {
@@ -847,6 +1310,7 @@ const PAINTERS: Record<HeroVariant, HeroPainter> = {
   red: redPainter,
   calculo: calculoPainter,
   barrio: barrioPainter,
+  berisso: berissoPainter,
 };
 
 export function HeroVisual({
