@@ -74,11 +74,41 @@ negocio (summary, stack, highlights, simulated, pending, identities, guion, repo
 - RUN (el repo): `vercel --prod` para publicar el rewrite + la tarjeta, y **commitear**.
 - Dar al cliente SIEMPRE el link de `run72.app/projects/<slug>` (la URL directa de la zona NO pasa por el toggle).
 
-### 6. Cierre
-Resumí al usuario: link del cliente, estado del toggle, qué quedó en modo demo, y qué
-falta para la meet. Si es un proyecto nuevo relevante, guardá una memoria `<slug>-...`
+### 6. Propuesta comercial + demo asociada (OBLIGATORIO, siempre)
+Toda demo de RUN termina con **la propuesta cargada en el lead y la demo atada a ese
+lead**. No se da por terminada una demo sin esto (pedido explícito de Juan, 2026-12-14).
+1. **Lead completo:** `name` con tildes bien (es client-facing: sale como "PROPUESTA · <NOMBRE>"),
+   `company`, `slug` legible para el link (ej. `refrigeracion-pacheco`), `pipeline_stage =
+   "propuesta_enviada"` cuando se manda.
+2. **Contexto:** `meeting_notes` = resumen de la reunión (notas de Gemini/Fireflies) + datos del
+   negocio (dirección, WhatsApp, web actual, qué se le prometió, precio acordado) y
+   `transcript` = transcripción completa.
+3. **`leads.proposal`** (jsonb) con el molde de CERCA/Pacheco: `positioning`, `summary`,
+   `vertical`, `opportunities[] {title, read, build, revenue}`, `phase1 {title, why, scope[]}`,
+   `scenarios` con UN solo `completo` (`total`, `deposit`=50%, `tagline`, `includes[]`,
+   `lineItems[]` anclados en un `services type=project` real + micros con "↳"),
+   `depositPercent: 50`, `warrantyMonths` (3 si se prometió 2-3), `roadmap {unit, steps[]}`,
+   `missing[]`, `recommendation`, `nextPhases[]`. Seguir [[run-propuesta-rules]]: client-facing,
+   sin nombrar el software/proveedor actual ni competidores, precio NETO + IVA.
+   **El precio lo define Juan** — si no lo dijo, preguntalo antes de publicar.
+4. **`leads.brand`**: paleta y logo del cliente (`public/propuestas/<slug>/logo.*`), tema claro
+   u oscuro según el rubro ([[feedback-propuestas-no-todas-oscuras]]) y un `heroVariant` propio del
+   rubro: si no existe, se suma un painter en `components/preview/HeroVisual.tsx`
+   (ej. `frio` para refrigeración). Revisar el hero en desktop y celular: nada encima del texto.
+5. **Asociar la demo:** la fila `lead_demos` (paso 4) con `lead_id` del lead y `enabled=true`.
+   Así la propuesta muestra sola el botón "Ver la demo funcionando".
+6. Deploy de RUN (`vercel --prod`) + commit, y verificar en prod `run72.app/proyecto/<slug>`,
+   `/proyecto/<slug>/nda` y `run72.app/projects/<demo-slug>`.
+
+Escritura en Supabase: REST con `SUPABASE_SERVICE_ROLE_KEY` de `.env.local` (PATCH a `leads`,
+POST a `lead_demos?on_conflict=slug` con `Prefer: resolution=merge-duplicates`).
+
+### 7. Cierre
+Resumí al usuario: link de la demo, **link de la propuesta**, estado del toggle, qué
+quedó en modo demo, y un mensaje de WhatsApp listo para mandar al cliente con ambos links. Si es un proyecto nuevo relevante, guardá una memoria `<slug>-...`
 siguiendo el molde de `grwm-private-mvp` y linkeala en MEMORY.md.
 
 ## Qué pedirle al usuario si falta
 Brief mínimo: **qué lead** (nombre/slug), **qué hace el producto** (para armar el alcance),
-y que confirme que es **pre-venta** (sin meet aún). Con eso alcanza para arrancar.
+y que confirme que es **pre-venta**. Para la propuesta: **el precio** (+ IVA).
+Si la meet ya pasó, las notas/transcripción son la fuente principal del alcance.
