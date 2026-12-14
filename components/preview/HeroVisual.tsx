@@ -1594,6 +1594,8 @@ function frioPainter({ ctx, w, h, colors, seed }: PainterCtx) {
     const dt = time === 0 ? 0 : Math.min(0.1, Math.max(0, t - lastT));
     lastT = t;
     ctx.clearRect(0, 0, w, h);
+    // Por debajo de ~1100px el cristal queda detrás del texto: se baja la intensidad.
+    ctx.globalAlpha = w < 1100 ? 0.32 : 1;
     background(t);
     frost(t, dt);
     pulses(t);
