@@ -17,6 +17,13 @@ type Demo = {
 // Agregá acá cada nuevo proyecto. El slug debe coincidir con el rewrite de next.config.ts.
 const DEMOS: Demo[] = [
   {
+    slug: "pacheco",
+    nombre: "Refrigeración Pacheco · Gestión + web",
+    tagline: "Sistema de gestión para un comercio de insumos de refrigeración: precios en dólares que se actualizan con el BNA, venta por metro y kilo, CUIT que trae los datos de ARCA, compras desde la foto de la factura, permisos por usuario y web con horarios autogestionables.",
+    estado: "demo",
+    disponible: true,
+  },
+  {
     slug: "cerca",
     nombre: "CERCA · Marketplace de proximidad",
     tagline: "Comida, comercios del barrio, emprendedores y mandados en una sola app para Berisso: vecino, comercio, repartidor, operador de ciudad y consola multi-ciudad, funcionando en vivo.",

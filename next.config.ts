@@ -13,6 +13,8 @@ const ALMACEN_ZONE_URL = process.env.ALMACEN_ZONE_URL ?? "https://almacen-demo-p
 const HQ_ZONE_URL = process.env.HQ_ZONE_URL ?? "https://hq-demo-one.vercel.app";
 // CERCA (lead Juan Pablo Lanfredi) — marketplace de proximidad Berisso, app Next aparte (basePath /projects/cerca) con base Turso.
 const CERCA_ZONE_URL = process.env.CERCA_ZONE_URL ?? "https://cerca-demo-nine.vercel.app";
+// Refrigeración Pacheco (lead Mónica) — sistema de gestión + web nueva, app Next aparte (basePath /projects/pacheco), estado en el navegador.
+const PACHECO_ZONE_URL = process.env.PACHECO_ZONE_URL ?? "https://pacheco-demo-two.vercel.app";
 
 const nextConfig: NextConfig = {
   reactStrictMode: true,
@@ -38,6 +40,9 @@ const nextConfig: NextConfig = {
       // CERCA — la zona sirve con basePath /projects/cerca.
       { source: "/projects/cerca", destination: `${CERCA_ZONE_URL}/projects/cerca` },
       { source: "/projects/cerca/:path*", destination: `${CERCA_ZONE_URL}/projects/cerca/:path*` },
+      // Refrigeración Pacheco — la zona sirve con basePath /projects/pacheco.
+      { source: "/projects/pacheco", destination: `${PACHECO_ZONE_URL}/projects/pacheco` },
+      { source: "/projects/pacheco/:path*", destination: `${PACHECO_ZONE_URL}/projects/pacheco/:path*` },
       // ScanACAD — la zona sirve con prefijo /projects/scanacad.
       ...(SCANACAD_ZONE_URL
         ? [
