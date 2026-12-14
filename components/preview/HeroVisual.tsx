@@ -1546,7 +1546,7 @@ function frioPainter({ ctx, w, h, colors, seed }: PainterCtx) {
       const bx = Math.max(8, Math.min(w - bw - 8, left ? pin.x - bw + 8 : pin.x - 8));
       const by = pin.y - ph / 2;
       ctx.save();
-      ctx.globalAlpha = clamp01(ap);
+      ctx.globalAlpha = clamp01(ap) * (w < 1100 ? 0.32 : 1);
       ctx.translate(pin.x, pin.y);
       ctx.scale(ap, ap);
       ctx.translate(-pin.x, -pin.y);
