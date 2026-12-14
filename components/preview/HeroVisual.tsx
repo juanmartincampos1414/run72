@@ -13,7 +13,7 @@ import { useEffect, useRef } from "react";
  * Vara (ver lib/preview-design.ts): tiene que DESLUMBRAR en 2 segundos. Nunca
  * bajar la calidad de estos efectos.
  */
-export type HeroVariant = "ecg" | "chess" | "red" | "calculo" | "barrio" | "berisso";
+export type HeroVariant = "ecg" | "chess" | "red" | "calculo" | "barrio" | "berisso" | "frio";
 
 const RUN_PALETTE: [number, number, number][] = [
   [56, 189, 248], // brand-cyan  #38bdf8
@@ -1302,6 +1302,306 @@ function berissoPainter({ ctx, w, h, seed }: PainterCtx) {
   };
 }
 
+
+/* ───────────────────────────── Frío (refrigeración / climatización) ─────────────────────────────
+ * Pensado para fondo CLARO (brand.theme = "light") pero sirve en oscuro. Un cristal de
+ * hielo hexagonal crece rama por rama (dendritas con ramificaciones a 60°) mientras
+ * corre aire frío en líneas de flujo que esquivan el cristal y flota escarcha. Alrededor,
+ * los rubros del negocio aparecen como pines y reciben pulsos desde el centro, como cuando
+ * se actualiza el dólar y se mueven todos los precios a la vez. Usa la paleta del cliente:
+ * colors[0] = primario, colors[1] = hielo/medio, colors[2] = acento (los pulsos).
+ */
+function frioPainter({ ctx, w, h, colors, seed }: PainterCtx) {
+  const P = colors[0] ?? [22, 119, 217];
+  const ICE = colors[1] ?? [143, 214, 232];
+  const ACC = colors[2] ?? [226, 99, 44];
+  const rgba = (c: RGB, a: number) => `rgba(${c[0]},${c[1]},${c[2]},${a})`;
+  const clamp01 = (x: number) => Math.max(0, Math.min(1, x));
+  const easeOut = (x: number) => 1 - Math.pow(1 - clamp01(x), 3);
+  const easeOutBack = (x: number) => {
+    const c1 = 1.70158, c3 = c1 + 1;
+    return 1 + c3 * Math.pow(x - 1, 3) + c1 * Math.pow(x - 1, 2);
+  };
+  const rand = makeRng(Math.floor(seed * 1000) + 826);
+
+  const wide = w >= 760;
+  const cx = wide ? w * 0.74 : w * 0.5;
+  const cy = h * 0.5;
+  const R = wide ? Math.min(h * 0.27, w * 0.15) : Math.min(h * 0.26, w * 0.3);
+
+  // Ramas del cristal: un brazo principal y sub-ramas a ±60°, con 2 niveles.
+  type Seg = { x1: number; y1: number; x2: number; y2: number; t0: number; t1: number; wgt: number };
+  const segs: Seg[] = [];
+  const GROW = 3.2; // segundos que tarda en armarse
+  function branch(x: number, y: number, ang: number, len: number, depth: number, t0: number) {
+    const x2 = x + Math.cos(ang) * len, y2 = y + Math.sin(ang) * len;
+    const dur = GROW * (len / R) * 0.55;
+    segs.push({ x1: x, y1: y, x2, y2, t0, t1: t0 + dur, wgt: depth === 0 ? 2.4 : depth === 1 ? 1.5 : 1 });
+    if (depth >= 2) return;
+    const n = depth === 0 ? 3 : 2;
+    for (let k = 1; k <= n; k++) {
+      const f = k / (n + 1) + (rand() - 0.5) * 0.06;
+      const bx = x + Math.cos(ang) * len * f, by = y + Math.sin(ang) * len * f;
+      const sub = len * (depth === 0 ? 0.42 - k * 0.06 : 0.38) * (0.9 + rand() * 0.2);
+      const ts = t0 + dur * f;
+      branch(bx, by, ang - Math.PI / 3, sub, depth + 1, ts);
+      branch(bx, by, ang + Math.PI / 3, sub, depth + 1, ts);
+    }
+  }
+  // Una sola semilla de ramas, replicada 6 veces por simetría (rotación).
+  branch(0, 0, 0, R, 0, 0.25);
+
+  // Rubros alrededor del cristal (unidades de R).
+  type Pin = { name: string; a: number; d: number };
+  const NAMES = ["Caños de cobre", "Gases", "Capacitores", "Compresores", "Herramientas", "Splits", "Cables"];
+  const pins: (Pin & { x: number; y: number })[] = NAMES.map((name, i) => {
+    // En pantallas anchas el texto ocupa la izquierda: los pines van en el arco derecho.
+    const a = wide
+      ? -Math.PI * 0.62 + (i / (NAMES.length - 1)) * Math.PI * 1.24
+      : -Math.PI / 2 + (i / NAMES.length) * Math.PI * 2 + 0.22;
+    const d = 1.55 + (i % 2) * 0.22;
+    return { name, a, d, x: cx + Math.cos(a) * R * d, y: cy + Math.sin(a) * R * d * 0.92 };
+  });
+  const pinAppear = (i: number) => 2.2 + i * 0.18;
+
+  // Líneas de flujo de aire frío (izq → der), se desvían alrededor del cristal.
+  const nStream = wide ? 9 : 6;
+  const streams = Array.from({ length: nStream }, (_, i) => ({
+    y0: h * (0.12 + (0.76 * i) / (nStream - 1)),
+    sp: 0.06 + rand() * 0.05,
+    ph: rand(),
+    amp: 6 + rand() * 10,
+  }));
+  function flowY(x: number, y0: number, t: number, amp: number) {
+    const dx = x - cx, dy = y0 - cy;
+    const r2 = (R * 1.25) * (R * 1.25);
+    const push = (r2 / (dx * dx + dy * dy + r2)) * (dy >= 0 ? 1 : -1) * R * 0.55;
+    return y0 + push + Math.sin(x * 0.012 + t * 0.8 + y0) * amp * 0.4;
+  }
+
+  // Escarcha
+  const flakes = Array.from({ length: wide ? 46 : 26 }, () => ({
+    x: rand() * w, y: rand() * h, r: 0.8 + rand() * 2.2, vy: 6 + rand() * 12, vx: 8 + rand() * 14, ph: rand() * 6.28,
+  }));
+
+  function background(t: number) {
+    // Halo frío detrás del cristal
+    const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, R * 2.3);
+    g.addColorStop(0, rgba(ICE, 0.32));
+    g.addColorStop(0.5, rgba(ICE, 0.1));
+    g.addColorStop(1, rgba(ICE, 0));
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, w, h);
+    // Aire
+    ctx.lineWidth = 1.2;
+    for (const s of streams) {
+      ctx.beginPath();
+      for (let x = -10; x <= w + 10; x += 14) {
+        const y = flowY(x, s.y0, t, s.amp);
+        if (x === -10) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+      }
+      ctx.strokeStyle = rgba(P, 0.07);
+      ctx.stroke();
+      // ráfaga que viaja por la línea
+      const hx = ((t * s.sp + s.ph) % 1) * (w + 200) - 100;
+      const grad = ctx.createLinearGradient(hx - 120, 0, hx, 0);
+      grad.addColorStop(0, rgba(P, 0));
+      grad.addColorStop(1, rgba(P, 0.45));
+      ctx.beginPath();
+      for (let x = hx - 120; x <= hx; x += 8) {
+        const y = flowY(x, s.y0, t, s.amp);
+        if (x === hx - 120) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+      }
+      ctx.strokeStyle = grad;
+      ctx.lineWidth = 1.8;
+      ctx.stroke();
+      ctx.lineWidth = 1.2;
+    }
+  }
+
+  function crystal(t: number) {
+    const spin = t * 0.04;
+    const breathe = 1 + Math.sin(t * 0.9) * 0.012;
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate(spin);
+    ctx.scale(breathe, breathe);
+    ctx.lineCap = "round";
+    for (let k = 0; k < 6; k++) {
+      ctx.save();
+      ctx.rotate((k * Math.PI) / 3);
+      for (const s of segs) {
+        const p = clamp01((t - s.t0) / (s.t1 - s.t0));
+        if (p <= 0) continue;
+        const x2 = s.x1 + (s.x2 - s.x1) * easeOut(p), y2 = s.y1 + (s.y2 - s.y1) * easeOut(p);
+        ctx.beginPath();
+        ctx.moveTo(s.x1, s.y1);
+        ctx.lineTo(x2, y2);
+        ctx.strokeStyle = rgba(ICE, 0.55);
+        ctx.lineWidth = s.wgt * 4.2;
+        ctx.stroke();
+        ctx.strokeStyle = rgba(P, 0.9);
+        ctx.lineWidth = s.wgt;
+        ctx.stroke();
+        if (p < 1) {
+          ctx.beginPath();
+          ctx.arc(x2, y2, 2.2 + s.wgt, 0, Math.PI * 2);
+          ctx.fillStyle = rgba([255, 255, 255], 0.95);
+          ctx.fill();
+        }
+      }
+      ctx.restore();
+    }
+    // núcleo hexagonal
+    const core = easeOutBack(clamp01(t / 0.6)) * R * 0.16;
+    ctx.beginPath();
+    for (let k = 0; k < 6; k++) {
+      const a = (k * Math.PI) / 3;
+      const x = Math.cos(a) * core, y = Math.sin(a) * core;
+      if (k === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+    }
+    ctx.closePath();
+    ctx.fillStyle = rgba([255, 255, 255], 0.92);
+    ctx.fill();
+    ctx.strokeStyle = rgba(P, 0.9);
+    ctx.lineWidth = 1.6;
+    ctx.stroke();
+    ctx.restore();
+
+    // Destellos que recorren las puntas del cristal
+    for (let k = 0; k < 6; k++) {
+      const ph = (t * 0.35 + k / 6) % 1;
+      if (t < GROW) break;
+      const a = spin + (k * Math.PI) / 3;
+      const d = R * breathe * ph;
+      const x = cx + Math.cos(a) * d, y = cy + Math.sin(a) * d;
+      const al = Math.sin(ph * Math.PI);
+      const g = ctx.createRadialGradient(x, y, 0, x, y, 9);
+      g.addColorStop(0, rgba([255, 255, 255], 0.9 * al));
+      g.addColorStop(1, rgba(ICE, 0));
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(x, y, 9, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  // Pulso "precio actualizado": cada ~4.5 s una onda desde el núcleo llega a todos los rubros.
+  const PULSE = 4.5;
+  function pulses(t: number) {
+    if (t < pinAppear(NAMES.length - 1) + 0.4) return;
+    const local = (t - 3) % PULSE;
+    const p = clamp01(local / 1.6);
+    if (p > 0 && p < 1) {
+      ctx.beginPath();
+      ctx.arc(cx, cy, R * 0.2 + p * R * 1.7, 0, Math.PI * 2);
+      ctx.strokeStyle = rgba(ACC, 0.35 * (1 - p));
+      ctx.lineWidth = 2;
+      ctx.stroke();
+    }
+    pins.forEach((pin, i) => {
+      // trayecto curvo centro → pin con partícula de acento
+      const mx = (cx + pin.x) / 2 + Math.cos(pin.a + Math.PI / 2) * R * 0.25;
+      const my = (cy + pin.y) / 2 + Math.sin(pin.a + Math.PI / 2) * R * 0.25;
+      const ap = clamp01((t - pinAppear(i)) / 0.6);
+      ctx.beginPath();
+      ctx.moveTo(cx, cy);
+      ctx.quadraticCurveTo(mx, my, pin.x, pin.y);
+      ctx.setLineDash([3, 6]);
+      ctx.strokeStyle = rgba(P, 0.16 * ap);
+      ctx.lineWidth = 1;
+      ctx.stroke();
+      ctx.setLineDash([]);
+      const q = clamp01((local - i * 0.06) / 1.4);
+      if (q > 0 && q < 1) {
+        const u = easeOut(q);
+        const x = (1 - u) * (1 - u) * cx + 2 * (1 - u) * u * mx + u * u * pin.x;
+        const y = (1 - u) * (1 - u) * cy + 2 * (1 - u) * u * my + u * u * pin.y;
+        ctx.save();
+        ctx.shadowColor = rgba(ACC, 0.8);
+        ctx.shadowBlur = 10;
+        ctx.beginPath();
+        ctx.arc(x, y, 3.2, 0, Math.PI * 2);
+        ctx.fillStyle = rgba(ACC, 0.95);
+        ctx.fill();
+        ctx.restore();
+      }
+    });
+  }
+
+  function drawPins(t: number) {
+    const fs = wide ? 12 : 10.5;
+    ctx.font = `600 ${fs}px Inter, system-ui, sans-serif`;
+    ctx.textBaseline = "middle";
+    const local = (t - 3) % PULSE;
+    pins.forEach((pin, i) => {
+      const ap = easeOutBack(clamp01((t - pinAppear(i)) / 0.5));
+      if (ap <= 0) return;
+      // flash cuando llega el pulso
+      const hit = clamp01(1 - Math.abs(local - (1.4 + i * 0.06)) / 0.35);
+      const tw = ctx.measureText(pin.name).width;
+      const padX = 10, ph = fs + 12;
+      const bw = tw + padX * 2 + 14;
+      const left = pin.x < cx;
+      const bx = Math.max(8, Math.min(w - bw - 8, left ? pin.x - bw + 8 : pin.x - 8));
+      const by = pin.y - ph / 2;
+      ctx.save();
+      ctx.globalAlpha = clamp01(ap);
+      ctx.translate(pin.x, pin.y);
+      ctx.scale(ap, ap);
+      ctx.translate(-pin.x, -pin.y);
+      ctx.shadowColor = rgba(P, 0.18 + hit * 0.25);
+      ctx.shadowBlur = 14 + hit * 10;
+      ctx.shadowOffsetY = 4;
+      ctx.beginPath();
+      ctx.roundRect(bx, by, bw, ph, ph / 2);
+      ctx.fillStyle = "rgba(255,255,255,0.96)";
+      ctx.fill();
+      ctx.shadowColor = "transparent";
+      ctx.strokeStyle = rgba(hit > 0.05 ? ACC : P, 0.18 + hit * 0.6);
+      ctx.lineWidth = 1;
+      ctx.stroke();
+      // punto de estado
+      const dx = bx + padX + 3;
+      ctx.beginPath();
+      ctx.arc(dx, pin.y, 3.4, 0, Math.PI * 2);
+      ctx.fillStyle = rgba(hit > 0.05 ? ACC : [34, 160, 90], 0.95);
+      ctx.fill();
+      ctx.fillStyle = rgba([12, 30, 52], 0.88);
+      ctx.fillText(pin.name, dx + 9, pin.y + 0.5);
+      ctx.restore();
+    });
+  }
+
+  function frost(t: number, dt: number) {
+    for (const f of flakes) {
+      f.y += f.vy * dt;
+      f.x += f.vx * dt;
+      if (f.y > h + 5) { f.y = -5; f.x = rand() * w; }
+      if (f.x > w + 5) f.x = -5;
+      const tw = 0.45 + 0.4 * Math.sin(t * 2 + f.ph);
+      ctx.beginPath();
+      ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
+      ctx.fillStyle = rgba(P, 0.12 + tw * 0.12);
+      ctx.fill();
+    }
+  }
+
+  let lastT = 0;
+  return (time: number) => {
+    // reduced-motion pinta un solo frame con time=0: mostrar todo armado.
+    const t = time === 0 ? 30 : time;
+    const dt = time === 0 ? 0 : Math.min(0.1, Math.max(0, t - lastT));
+    lastT = t;
+    ctx.clearRect(0, 0, w, h);
+    background(t);
+    frost(t, dt);
+    pulses(t);
+    crystal(t);
+    drawPins(t);
+  };
+}
+
 /* ───────────────────────────── Registro ───────────────────────────── */
 
 const PAINTERS: Record<HeroVariant, HeroPainter> = {
@@ -1311,6 +1611,7 @@ const PAINTERS: Record<HeroVariant, HeroPainter> = {
   calculo: calculoPainter,
   barrio: barrioPainter,
   berisso: berissoPainter,
+  frio: frioPainter,
 };
 
 export function HeroVisual({
