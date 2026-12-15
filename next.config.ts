@@ -17,6 +17,8 @@ const CERCA_ZONE_URL = process.env.CERCA_ZONE_URL ?? "https://cerca-demo-nine.ve
 const PACHECO_ZONE_URL = process.env.PACHECO_ZONE_URL ?? "https://pacheco-demo-two.vercel.app";
 // Bariloche (propuesta privada de Juan, búsqueda de socio) — sitio estático aparte (prefijo /projects/bariloche). Sin tarjeta en el hub.
 const BARILOCHE_ZONE_URL = process.env.BARILOCHE_ZONE_URL ?? "https://bariloche-demo.vercel.app";
+// Amelia (presentación privada para socio inversor de un restaurante en Playa Bonita) — sitio estático aparte (prefijo /projects/amelia). Sin tarjeta en el hub.
+const AMELIA_ZONE_URL = process.env.AMELIA_ZONE_URL ?? "https://amelia-demo.vercel.app";
 
 const nextConfig: NextConfig = {
   reactStrictMode: true,
@@ -48,6 +50,9 @@ const nextConfig: NextConfig = {
       // Bariloche — la zona sirve con prefijo /projects/bariloche (sin tarjeta en el hub: link privado).
       { source: "/projects/bariloche", destination: `${BARILOCHE_ZONE_URL}/projects/bariloche` },
       { source: "/projects/bariloche/:path*", destination: `${BARILOCHE_ZONE_URL}/projects/bariloche/:path*` },
+      // Amelia — la zona sirve con prefijo /projects/amelia (sin tarjeta en el hub: link privado).
+      { source: "/projects/amelia", destination: `${AMELIA_ZONE_URL}/projects/amelia` },
+      { source: "/projects/amelia/:path*", destination: `${AMELIA_ZONE_URL}/projects/amelia/:path*` },
       // ScanACAD — la zona sirve con prefijo /projects/scanacad.
       ...(SCANACAD_ZONE_URL
         ? [
