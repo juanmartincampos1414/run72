@@ -13,7 +13,7 @@ import { useEffect, useRef } from "react";
  * Vara (ver lib/preview-design.ts): tiene que DESLUMBRAR en 2 segundos. Nunca
  * bajar la calidad de estos efectos.
  */
-export type HeroVariant = "ecg" | "chess" | "red" | "calculo" | "barrio" | "berisso" | "frio";
+export type HeroVariant = "ecg" | "chess" | "red" | "calculo" | "barrio" | "berisso" | "frio" | "planos";
 
 const RUN_PALETTE: [number, number, number][] = [
   [56, 189, 248], // brand-cyan  #38bdf8
@@ -1604,6 +1604,308 @@ function frioPainter({ ctx, w, h, colors, seed }: PainterCtx) {
   };
 }
 
+
+/* ─────────────────────── Planos / desarrollos y alquileres ─────────────────────── */
+
+/**
+ * Plano de fachada que se dibuja solo (como un plotter): dos edificios de 2 pisos
+ * con sus unidades, cotas en m² y cocheras. Ya armado, las unidades se "cobran":
+ * se encienden con el color del cliente y sube una etiqueta (alquiler cobrado,
+ * expensa pagada, liquidación emitida…). Para desarrolladoras, inmobiliarias y
+ * administración de consorcios (ej. lead Plan B Arquitectura).
+ */
+function planosPainter({ ctx, w, h, colors, seed }: PainterCtx) {
+  const P = colors[0] ?? [168, 144, 46];
+  const MID = colors[1] ?? [217, 191, 90];
+  const ACC = colors[2] ?? [185, 87, 47];
+  const INK: RGB = [61, 58, 54];
+  const rgba = (c: RGB, a: number) => `rgba(${c[0]},${c[1]},${c[2]},${a})`;
+  const clamp01 = (x: number) => Math.max(0, Math.min(1, x));
+  const ease = (x: number) => 1 - Math.pow(1 - clamp01(x), 3);
+  const rand = makeRng(Math.floor(seed * 1000) + 456);
+
+  const wide = w >= 760;
+  const x0 = wide ? w * 0.62 : w * 0.06;
+  const x1 = wide ? w * 0.975 : w * 0.94;
+  const span = x1 - x0;
+  const gap = span * 0.06;
+  const bw = (span - gap) / 2;
+  const fh = Math.min(h * 0.14, bw * 0.34); // alto de piso
+  const ground = h * (wide ? 0.68 : 0.7);
+
+  type Seg = { ax: number; ay: number; bx: number; by: number; t0: number; t1: number; wgt: number; c: RGB; a: number };
+  const segs: Seg[] = [];
+  const line = (ax: number, ay: number, bx: number, by: number, t0: number, dur: number, wgt = 1.4, c: RGB = INK, a = 0.75) =>
+    segs.push({ ax, ay, bx, by, t0, t1: t0 + dur, wgt, c, a });
+
+  type Unit = { x: number; y: number; w: number; h: number; label: string; t: number; hit: number; tag: string; tagT: number };
+  const units: Unit[] = [];
+  const TAGS = ["Alquiler cobrado · US$ 450", "Expensa pagada", "Recibo enviado por WhatsApp", "Aumento aplicado · 4%", "Al día", "Alquiler cobrado · US$ 420"];
+
+  ["A", "B"].forEach((ed, bi) => {
+    const bx = x0 + bi * (bw + gap);
+    const top = ground - fh * 2 - fh * 0.35;
+    const tb = 0.25 + bi * 0.45;
+    // contorno
+    line(bx, ground, bx, top, tb, 0.5, 2.2);
+    line(bx, top, bx + bw, top, tb + 0.5, 0.7, 2.2);
+    line(bx + bw, top, bx + bw, ground, tb + 1.2, 0.5, 2.2);
+    // losa intermedia y parapeto
+    line(bx, ground - fh, bx + bw, ground - fh, tb + 1.4, 0.6, 1.2, INK, 0.5);
+    line(bx, top + fh * 0.35, bx + bw, top + fh * 0.35, tb + 1.5, 0.6, 1, INK, 0.35);
+    // divisiones y unidades
+    const uw = bw / 4;
+    for (let k = 1; k < 4; k++) {
+      line(bx + uw * k, ground, bx + uw * k, top + fh * 0.35, tb + 1.7 + k * 0.08, 0.45, 0.9, INK, 0.3);
+    }
+    for (let f = 0; f < 2; f++) {
+      for (let k = 0; k < 4; k++) {
+        const n = f === 0 ? k + 1 : k + 5;
+        units.push({
+          x: bx + uw * k,
+          y: ground - fh * (f + 1),
+          w: uw,
+          h: fh,
+          label: `${n} ${ed}`,
+          t: tb + 2 + (f * 4 + k) * 0.05,
+          hit: 0,
+          tag: TAGS[Math.floor(rand() * TAGS.length)],
+          tagT: -10,
+        });
+      }
+    }
+  });
+  // terreno
+  line(x0 - span * 0.04, ground, x1 + span * 0.02, ground, 0.1, 1.3, 1.6, INK, 0.55);
+  const total = 3.4;
+
+  // cocheras (rectángulos punteados debajo)
+  const cochY = ground + fh * 0.45;
+  const cochH = fh * 0.38;
+
+  // pulsos
+  let nextHit = total + 0.4;
+  const order = units.map((_, i) => i).sort(() => rand() - 0.5);
+  let oi = 0;
+
+  function drawSeg(sg: Seg, t: number) {
+    const k = ease((t - sg.t0) / (sg.t1 - sg.t0));
+    if (k <= 0) return;
+    const ex = sg.ax + (sg.bx - sg.ax) * k;
+    const ey = sg.ay + (sg.by - sg.ay) * k;
+    ctx.beginPath();
+    ctx.moveTo(sg.ax, sg.ay);
+    ctx.lineTo(ex, ey);
+    ctx.strokeStyle = rgba(sg.c, sg.a);
+    ctx.lineWidth = sg.wgt;
+    ctx.lineCap = "square";
+    ctx.stroke();
+    if (k < 1) {
+      // punta del plotter
+      ctx.beginPath();
+      ctx.arc(ex, ey, 3, 0, Math.PI * 2);
+      ctx.fillStyle = rgba(P, 0.95);
+      ctx.shadowColor = rgba(P, 0.8);
+      ctx.shadowBlur = 10;
+      ctx.fill();
+      ctx.shadowBlur = 0;
+      ctx.shadowColor = "transparent";
+    }
+  }
+
+  function grid() {
+    ctx.lineWidth = 1;
+    ctx.strokeStyle = rgba(INK, 0.04);
+    const g = 26;
+    ctx.beginPath();
+    for (let x = (x0 % g) - g; x < w; x += g) {
+      ctx.moveTo(x, 0);
+      ctx.lineTo(x, h);
+    }
+    for (let y = 0; y < h; y += g) {
+      ctx.moveTo(0, y);
+      ctx.lineTo(w, y);
+    }
+    ctx.stroke();
+  }
+
+  function roofMark(t: number) {
+    // el trazo diagonal del logo, grande y suave, detrás del dibujo
+    const k = ease((t - 0.05) / 1.6);
+    if (k <= 0) return;
+    const ax = x0, ay = ground - fh * 3.6;
+    const bx = x0 + span * 0.62, by = ground - fh * 2.45;
+    ctx.beginPath();
+    ctx.moveTo(ax, ground);
+    ctx.lineTo(ax, ay + (ground - ay) * (1 - Math.min(1, k * 2)));
+    ctx.strokeStyle = rgba(INK, 0.1);
+    ctx.lineWidth = 6;
+    ctx.stroke();
+    if (k > 0.5) {
+      const k2 = (k - 0.5) * 2;
+      ctx.beginPath();
+      ctx.moveTo(ax, ay);
+      ctx.lineTo(ax + (bx - ax) * k2, ay + (by - ay) * k2);
+      ctx.strokeStyle = rgba(INK, 0.1);
+      ctx.stroke();
+    }
+  }
+
+  function dims(t: number) {
+    const a = clamp01((t - 2.6) / 0.8);
+    if (a <= 0) return;
+    ctx.save();
+    ctx.globalAlpha *= a;
+    ctx.strokeStyle = rgba(INK, 0.35);
+    ctx.fillStyle = rgba(INK, 0.55);
+    ctx.lineWidth = 1;
+    ctx.font = `500 ${Math.max(9, Math.min(11, fh * 0.16))}px ui-monospace, monospace`;
+    ctx.textAlign = "center";
+    // cota horizontal sobre el edificio A
+    const yTop = ground - fh * 2 - fh * 0.35 - fh * 0.3;
+    const bx = x0;
+    ctx.beginPath();
+    ctx.moveTo(bx, yTop);
+    ctx.lineTo(bx + bw, yTop);
+    ctx.moveTo(bx, yTop - 4);
+    ctx.lineTo(bx, yTop + 4);
+    ctx.moveTo(bx + bw, yTop - 4);
+    ctx.lineTo(bx + bw, yTop + 4);
+    ctx.stroke();
+    ctx.fillText("Edificio A · Los Robles 456", bx + bw / 2, yTop - 6);
+    const bx2 = x0 + bw + gap;
+    ctx.beginPath();
+    ctx.moveTo(bx2, yTop);
+    ctx.lineTo(bx2 + bw, yTop);
+    ctx.moveTo(bx2, yTop - 4);
+    ctx.lineTo(bx2, yTop + 4);
+    ctx.moveTo(bx2 + bw, yTop - 4);
+    ctx.lineTo(bx2 + bw, yTop + 4);
+    ctx.stroke();
+    ctx.fillText("Edificio B · Los Robles 466", bx2 + bw / 2, yTop - 6);
+    ctx.restore();
+  }
+
+  function drawUnits(t: number, dt: number) {
+    const fs = Math.max(9, Math.min(12, fh * 0.2));
+    for (const u of units) {
+      const a = clamp01((t - u.t) / 0.4);
+      if (a <= 0) continue;
+      u.hit = Math.max(0, u.hit - dt * 0.55);
+      // relleno base + destello cuando "se cobra"
+      ctx.fillStyle = rgba(P, 0.06 * a + u.hit * 0.45);
+      ctx.fillRect(u.x + 2, u.y + 2, u.w - 4, u.h - 4);
+      if (u.hit > 0.02) {
+        ctx.strokeStyle = rgba(P, u.hit);
+        ctx.lineWidth = 1.6;
+        ctx.strokeRect(u.x + 2, u.y + 2, u.w - 4, u.h - 4);
+      }
+      // ventana
+      const ww = u.w * 0.34, wh = u.h * 0.38;
+      const wx = u.x + u.w * 0.5 - ww / 2, wy = u.y + u.h * 0.36;
+      ctx.strokeStyle = rgba(INK, 0.4 * a);
+      ctx.lineWidth = 1;
+      ctx.strokeRect(wx, wy, ww, wh);
+      ctx.beginPath();
+      ctx.moveTo(wx + ww / 2, wy);
+      ctx.lineTo(wx + ww / 2, wy + wh);
+      ctx.stroke();
+      ctx.fillStyle = rgba(INK, 0.55 * a);
+      ctx.font = `600 ${fs}px ui-sans-serif, system-ui, sans-serif`;
+      ctx.textAlign = "left";
+      ctx.fillText(u.label, u.x + 6, u.y + fs + 3);
+    }
+    // cocheras
+    const ca = clamp01((t - 2.9) / 0.6);
+    if (ca > 0) {
+      ctx.save();
+      ctx.setLineDash([3, 3]);
+      ctx.strokeStyle = rgba(INK, 0.28 * ca);
+      ctx.lineWidth = 1;
+      [0, 1].forEach((bi) => {
+        const bx = x0 + bi * (bw + gap);
+        const cw = bw / 9;
+        for (let k = 0; k < 9; k++) ctx.strokeRect(bx + cw * k + 1.5, cochY, cw - 3, cochH);
+      });
+      ctx.restore();
+    }
+  }
+
+  function tags(t: number) {
+    const fs = Math.max(10, Math.min(12.5, w * 0.009));
+    ctx.font = `600 ${fs}px ui-sans-serif, system-ui, sans-serif`;
+    for (const u of units) {
+      const age = t - u.tagT;
+      if (age < 0 || age > 2.6) continue;
+      const a = age < 0.25 ? age / 0.25 : age > 2 ? 1 - (age - 2) / 0.6 : 1;
+      const y = u.y - 10 - ease(age / 0.6) * 18;
+      const txt = u.tag;
+      const tw = ctx.measureText(txt).width;
+      const padX = 9, bh = fs + 12;
+      let bx = u.x + u.w / 2 - (tw + padX * 2 + 10) / 2;
+      bx = Math.max(x0, Math.min(bx, w - tw - padX * 2 - 16));
+      ctx.save();
+      ctx.globalAlpha *= a;
+      ctx.shadowColor = "rgba(31,29,26,0.18)";
+      ctx.shadowBlur = 14;
+      ctx.shadowOffsetY = 4;
+      ctx.beginPath();
+      ctx.roundRect(bx, y - bh / 2, tw + padX * 2 + 10, bh, bh / 2);
+      ctx.fillStyle = "rgba(255,255,255,0.97)";
+      ctx.fill();
+      ctx.shadowColor = "transparent";
+      ctx.strokeStyle = rgba(P, 0.45);
+      ctx.lineWidth = 1;
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(bx + padX + 3, y, 3.4, 0, Math.PI * 2);
+      ctx.fillStyle = rgba(txt.startsWith("Aumento") ? ACC : txt.startsWith("Al día") ? [47, 138, 95] : P, 0.95);
+      ctx.fill();
+      ctx.fillStyle = "rgba(31,29,26,0.88)";
+      ctx.textAlign = "left";
+      ctx.textBaseline = "middle";
+      ctx.fillText(txt, bx + padX + 12, y + 0.5);
+      ctx.textBaseline = "alphabetic";
+      ctx.restore();
+    }
+  }
+
+  function scan(t: number) {
+    if (t < total) return;
+    const k = ((t - total) * 0.12) % 1;
+    const x = x0 + span * k;
+    const g = ctx.createLinearGradient(x - 60, 0, x, 0);
+    g.addColorStop(0, rgba(MID, 0));
+    g.addColorStop(1, rgba(MID, 0.16));
+    ctx.fillStyle = g;
+    ctx.fillRect(x - 60, ground - fh * 2.4, 60, fh * 2.4);
+  }
+
+  let lastT = 0;
+  return (time: number) => {
+    const t = time === 0 ? 30 : time;
+    const dt = time === 0 ? 0 : Math.min(0.1, Math.max(0, t - lastT));
+    lastT = t;
+    if (time !== 0 && t >= nextHit) {
+      const u = units[order[oi % order.length]];
+      oi++;
+      u.hit = 1;
+      u.tagT = t;
+      u.tag = TAGS[Math.floor(rand() * TAGS.length)];
+      nextHit = t + 0.85 + rand() * 0.5;
+    }
+    ctx.clearRect(0, 0, w, h);
+    ctx.globalAlpha = w < 1100 ? 0.3 : 1;
+    grid();
+    roofMark(t);
+    scan(t);
+    drawUnits(t, dt);
+    for (const sg of segs) drawSeg(sg, t);
+    dims(t);
+    tags(t);
+  };
+}
+
 /* ───────────────────────────── Registro ───────────────────────────── */
 
 const PAINTERS: Record<HeroVariant, HeroPainter> = {
@@ -1614,6 +1916,7 @@ const PAINTERS: Record<HeroVariant, HeroPainter> = {
   barrio: barrioPainter,
   berisso: berissoPainter,
   frio: frioPainter,
+  planos: planosPainter,
 };
 
 export function HeroVisual({

@@ -17,6 +17,13 @@ type Demo = {
 // Agregá acá cada nuevo proyecto. El slug debe coincidir con el rewrite de next.config.ts.
 const DEMOS: Demo[] = [
   {
+    slug: "planb",
+    nombre: "Plan B · Alquileres + consorcio",
+    tagline: "Sistema multiempresa para una desarrolladora que alquila departamentos en dólares y administra las expensas del condominio: liquidación automática por m², cobranza, portal de propietarios e inquilinos y permisos por persona y por empresa.",
+    estado: "demo",
+    disponible: true,
+  },
+  {
     slug: "pacheco",
     nombre: "Refrigeración Pacheco · Gestión + web",
     tagline: "Sistema de gestión para un comercio de insumos de refrigeración: precios en dólares que se actualizan con el BNA, venta por metro y kilo, CUIT que trae los datos de ARCA, compras desde la foto de la factura, permisos por usuario y web con horarios autogestionables.",
