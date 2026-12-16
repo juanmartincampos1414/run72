@@ -53,6 +53,9 @@ const nextConfig: NextConfig = {
       // Amelia — la zona sirve con prefijo /projects/amelia (sin tarjeta en el hub: link privado).
       { source: "/projects/amelia", destination: `${AMELIA_ZONE_URL}/projects/amelia` },
       { source: "/projects/amelia/:path*", destination: `${AMELIA_ZONE_URL}/projects/amelia/:path*` },
+      // Amelia Group — prototipo de presentación institucional, en la misma zona (prefijo /projects/amelia-group). Sin tarjeta en el hub.
+      { source: "/projects/amelia-group", destination: `${AMELIA_ZONE_URL}/projects/amelia-group` },
+      { source: "/projects/amelia-group/:path*", destination: `${AMELIA_ZONE_URL}/projects/amelia-group/:path*` },
       // ScanACAD — la zona sirve con prefijo /projects/scanacad.
       ...(SCANACAD_ZONE_URL
         ? [
