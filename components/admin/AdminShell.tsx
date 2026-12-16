@@ -11,6 +11,7 @@ const LINKS = [
   { href: "/admin", label: "Leads" },
   { href: "/admin/consultas", label: "Consultas" },
   { href: "/admin/dashboard", label: "Dashboard" },
+  { href: "/admin/finanzas", label: "Finanzas" },
   { href: "/admin/servicios", label: "Servicios" },
   { href: "/admin/microservicios", label: "Microservicios" },
   { href: "/admin/faqs", label: "FAQs" },

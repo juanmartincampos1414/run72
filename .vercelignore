@@ -4,3 +4,10 @@ node_modules
 .git
 .git.deploybak
 RUN72-monorepo/
+
+# Carpetas sueltas en la raíz que NO son la app Next (experimentos / otros proyectos).
+# Mantenerlas fuera del deploy evita que su TS rompa el build en Vercel.
+web
+diseño
+run72-os
+Cabanas-Bariloche-socio.pptx
