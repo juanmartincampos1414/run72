@@ -146,10 +146,10 @@ export default function LeadsPage() {
 
   // Traer el invertido real de la cuenta de Meta (si está configurada la integración).
   useEffect(() => {
-    fetch("/api/admin/finanzas/meta-ads?scope=lifetime")
+    fetch("/api/admin/ads?view=summary")
       .then((r) => (r.ok ? r.json() : null))
       .then((j) => {
-        if (j && j.ready && !j.error) setMetaSpend({ ready: true, spend: j.spend, currency: j.currency });
+        if (j && j.ready && !j.error) setMetaSpend({ ready: true, spend: j.totals?.life ?? 0, currency: j.currency });
       })
       .catch(() => {});
   }, []);
