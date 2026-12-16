@@ -77,7 +77,7 @@ export const KIND_LABEL: Record<PaymentKind, string> = {
 
 export const METHOD_LABEL: Record<PaymentMethod, string> = {
   transferencia: "Transferencia",
-  mercadopago: "Mercado Pago",
+  mercadopago: "Mercado Pago (principal)",
   efectivo: "Efectivo",
   cheque: "Cheque",
   otro: "Otro",
@@ -112,9 +112,10 @@ export const CATEGORY_LABEL: Record<string, string> = {
 export const TAX_MODES = ["sin_iva", "mas_iva", "iva_incluido"] as const;
 export const ACCOUNT_STATUSES = ["activa", "cerrada", "pausada"] as const;
 export const PAYMENT_KINDS = ["anticipo", "saldo", "cuota", "otro"] as const;
+// Mercado Pago es la cuenta principal de RUN (primero = default en los formularios).
 export const PAYMENT_METHODS = [
-  "transferencia",
   "mercadopago",
+  "transferencia",
   "efectivo",
   "cheque",
   "otro",

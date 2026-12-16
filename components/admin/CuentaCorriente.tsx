@@ -103,7 +103,7 @@ function Kpi({ label, value, tone }: { label: string; value: string; tone?: "pos
 function PaymentsSection({ account, onChange }: { account: AccountWithBalance; onChange: () => void }) {
   const [kind, setKind] = useState("saldo");
   const [amount, setAmount] = useState("");
-  const [method, setMethod] = useState("transferencia");
+  const [method, setMethod] = useState("mercadopago");
   const [date, setDate] = useState("");
   const [reference, setReference] = useState("");
   const [busy, setBusy] = useState(false);
