@@ -19,14 +19,23 @@ type Campaign = {
   results: number;
   thumbnail: string | null;
 };
+type TrendRow = { month: string; spend: number; leads: number; cpl: number | null };
 type AdsData = {
   ready: boolean;
   account: string | null;
   currency: string | null;
   totals: { life: number; month: number; impressions: number; reach: number; clicks: number };
   campaigns: Campaign[];
+  analysis?: { cplOverall: number | null; totalLeads: number; trend: TrendRow[] };
   error?: string;
 };
+
+const MESES = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
+function monthLabel(m: string): string {
+  const [y, mm] = m.split("-");
+  const i = Number(mm) - 1;
+  return `${MESES[i] ?? mm} ${y?.slice(2) ?? ""}`;
+}
 
 const STATUS: Record<string, { label: string; cls: string }> = {
   ACTIVE: { label: "Activa", cls: "text-emerald-400 border-emerald-400/30" },
@@ -95,6 +104,32 @@ export function AdsDashboard() {
             <Kpi label="Clics" value={n(data.totals.clicks)} />
           </div>
 
+          {/* Análisis */}
+          {data.analysis && (
+            <section>
+              <h2 className="font-display text-lg font-semibold">Análisis</h2>
+              <div className="mt-3 grid gap-3 sm:grid-cols-3">
+                <Kpi
+                  label="Costo por lead"
+                  value={data.analysis.cplOverall != null ? fmt(data.analysis.cplOverall) : "—"}
+                />
+                <Kpi label="Leads de pauta (total)" value={n(data.analysis.totalLeads)} />
+                <div className={`${card} flex flex-col justify-center`}>
+                  <p className="text-xs text-faint">Gasto / leads de pauta en el CRM</p>
+                  <p className="mt-1 text-xs text-muted">
+                    Leads que entran por el formulario de la pauta (Centralize).
+                  </p>
+                </div>
+              </div>
+
+              {/* Tendencia mes a mes */}
+              <div className={`mt-3 ${card}`}>
+                <p className="mb-3 text-xs text-faint">Tendencia mes a mes</p>
+                <TrendTable rows={data.analysis.trend} fmt={fmt} n={n} />
+              </div>
+            </section>
+          )}
+
           {/* Campañas */}
           <section>
             <h2 className="font-display text-lg font-semibold">Campañas</h2>
@@ -144,6 +179,50 @@ function Kpi({ label, value, tone }: { label: string; value: string; tone?: "neg
     <div className={card}>
       <p className="text-xs text-faint">{label}</p>
       <p className={`mt-1 text-2xl font-semibold tabular-nums ${tone === "neg" ? "text-rose-400" : ""}`}>{value}</p>
+    </div>
+  );
+}
+
+function TrendTable({
+  rows,
+  fmt,
+  n,
+}: {
+  rows: TrendRow[];
+  fmt: (v: number) => string;
+  n: (v: number) => string;
+}) {
+  if (rows.length === 0) return <p className="text-sm text-faint">Sin datos de meses todavía.</p>;
+  const max = Math.max(...rows.map((r) => r.spend), 1);
+  return (
+    <div className="overflow-x-auto">
+      <table className="w-full text-sm">
+        <thead className="text-left text-xs text-faint">
+          <tr>
+            <th className="py-1 pr-4 font-medium">Mes</th>
+            <th className="py-1 pr-4 font-medium">Gastado</th>
+            <th className="py-1 pr-4 text-right font-medium">Leads</th>
+            <th className="py-1 text-right font-medium">Costo / lead</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((r) => (
+            <tr key={r.month} className="border-t border-line/60">
+              <td className="whitespace-nowrap py-2 pr-4 text-muted">{monthLabel(r.month)}</td>
+              <td className="py-2 pr-4">
+                <div className="flex items-center gap-2">
+                  <div className="h-2 w-28 shrink-0 overflow-hidden rounded-full bg-surface">
+                    <div className="h-full rounded-full bg-rose-400/70" style={{ width: `${(r.spend / max) * 100}%` }} />
+                  </div>
+                  <span className="tabular-nums text-fg">{fmt(r.spend)}</span>
+                </div>
+              </td>
+              <td className="py-2 pr-4 text-right tabular-nums text-muted">{n(r.leads)}</td>
+              <td className="py-2 text-right tabular-nums">{r.cpl != null ? fmt(r.cpl) : "—"}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
     </div>
   );
 }

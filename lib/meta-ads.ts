@@ -38,6 +38,7 @@ export type AdsData = {
   currency: string | null;
   totals: { life: number; month: number; impressions: number; reach: number; clicks: number };
   campaigns: Campaign[];
+  monthly: { month: string; spend: number }[]; // gasto por mes (campañas visibles), YYYY-MM
   error?: string;
 };
 
@@ -84,11 +85,12 @@ export async function fetchAdsData(opts: { withThumbnails?: boolean } = {}): Pro
     currency: null,
     totals: { life: 0, month: 0, impressions: 0, reach: 0, clicks: 0 },
     campaigns: [],
+    monthly: [],
   };
   if (!metaAdsReady()) return { ...empty, ready: false };
 
   try {
-    const [acc, campsRes, lifeRes, monthRes] = await Promise.all([
+    const [acc, campsRes, lifeRes, monthRes, trendRes] = await Promise.all([
       accountInfo(),
       graph(`${accountPath()}/campaigns`, { fields: "id,name,status", limit: "200" }),
       graph(`${accountPath()}/insights`, {
@@ -102,6 +104,13 @@ export async function fetchAdsData(opts: { withThumbnails?: boolean } = {}): Pro
         date_preset: "this_month",
         fields: "campaign_id,spend",
         limit: "500",
+      }),
+      graph(`${accountPath()}/insights`, {
+        level: "campaign",
+        date_preset: "maximum",
+        time_increment: "monthly",
+        fields: "campaign_id,spend",
+        limit: "1000",
       }),
     ]);
 
@@ -159,7 +168,21 @@ export async function fetchAdsData(opts: { withThumbnails?: boolean } = {}): Pro
       { life: 0, month: 0, impressions: 0, reach: 0, clicks: 0 },
     );
 
-    return { ready: true, account: acc.name, currency: acc.currency, totals, campaigns };
+    // Tendencia mes a mes: gasto por mes, sólo de las campañas visibles.
+    const visibleIds = new Set(campaigns.map((c) => c.id));
+    const byMonth = new Map<string, number>();
+    for (const r of (trendRes.data as Array<Record<string, unknown>>) ?? []) {
+      if (!visibleIds.has(String(r.campaign_id))) continue;
+      const ds = String(r.date_start ?? "");
+      const month = ds.slice(0, 7); // YYYY-MM
+      if (!month) continue;
+      byMonth.set(month, (byMonth.get(month) ?? 0) + num(r.spend));
+    }
+    const monthly = Array.from(byMonth.entries())
+      .map(([month, spend]) => ({ month, spend }))
+      .sort((a, b) => a.month.localeCompare(b.month));
+
+    return { ready: true, account: acc.name, currency: acc.currency, totals, campaigns, monthly };
   } catch (e) {
     return { ...empty, ready: true, error: e instanceof Error ? e.message : "Error Meta API" };
   }
