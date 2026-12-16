@@ -128,6 +128,8 @@ export default function LeadsPage() {
   );
   const [fStage, setFStage] = useState("all");
   const [onlyFollowup, setOnlyFollowup] = useState(false);
+  // Gasto real de pauta traído de Meta (histórico). null = aún no cargó / no configurado.
+  const [metaSpend, setMetaSpend] = useState<{ ready: boolean; spend: number; currency: string | null } | null>(null);
 
   async function load() {
     const r = await fetch("/api/admin/leads");
@@ -140,6 +142,16 @@ export default function LeadsPage() {
 
   useEffect(() => {
     load();
+  }, []);
+
+  // Traer el invertido real de la cuenta de Meta (si está configurada la integración).
+  useEffect(() => {
+    fetch("/api/admin/finanzas/meta-ads?scope=lifetime")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((j) => {
+        if (j && j.ready && !j.error) setMetaSpend({ ready: true, spend: j.spend, currency: j.currency });
+      })
+      .catch(() => {});
   }, []);
 
   async function changeStatus(id: string, status: LeadStatus) {
@@ -279,20 +291,24 @@ export default function LeadsPage() {
   const metrics = useMemo(() => {
     const list = filtered;
     const won = list.filter((l) => l.pipeline_stage === "ganado");
-    const invertido = list.reduce((s, l) => s + (Number(l.acquisition_cost) || 0), 0);
+    // Invertido en pauta: gasto real de Meta si la integración está configurada;
+    // si no, suma del costo de adquisición cargado a mano por lead.
+    const acqManual = list.reduce((s, l) => s + (Number(l.acquisition_cost) || 0), 0);
+    const invertido = metaSpend?.ready ? metaSpend.spend : acqManual;
     const ingresos = won.reduce((s, l) => s + (Number(l.project_value) || 0), 0);
     const costos = won.reduce((s, l) => s + (Number(l.project_cost) || 0), 0);
     return {
       total: list.length,
       won: won.length,
       invertido,
+      invertidoFromMeta: Boolean(metaSpend?.ready),
       cac: won.length ? Math.round(invertido / won.length) : 0,
       ticket: won.length ? Math.round(ingresos / won.length) : 0,
       conversion: list.length ? Math.round((won.length / list.length) * 100) : 0,
       margen: ingresos - costos,
       hot: list.filter((l) => l.hot).length,
     };
-  }, [filtered]);
+  }, [filtered, metaSpend]);
 
   return (
     <div>
@@ -460,7 +476,7 @@ export default function LeadsPage() {
         <Metric label="Ganados" value={String(metrics.won)} />
         <Metric label="Conversión" value={`${metrics.conversion}%`} />
         <Metric label="🔥 Hot leads" value={String(metrics.hot)} />
-        <Metric label="Invertido (pauta)" value={formatARS(metrics.invertido)} />
+        <Metric label={metrics.invertidoFromMeta ? "Invertido (pauta · Meta)" : "Invertido (pauta)"} value={formatARS(metrics.invertido)} />
         <Metric label="CAC" value={metrics.won ? formatARS(metrics.cac) : "—"} />
         <Metric label="Ticket promedio" value={metrics.won ? formatARS(metrics.ticket) : "—"} />
         <Metric label="Margen (ganados)" value={formatARS(metrics.margen)} />

@@ -93,6 +93,9 @@ export function FinanzasDashboard() {
         />
       </div>
 
+      {/* Pauta (Meta) */}
+      <PautaMetaCard />
+
       {/* Cuentas corrientes */}
       <CuentasSection accounts={accounts} onChange={load} />
 
@@ -105,6 +108,53 @@ export function FinanzasDashboard() {
         onChange={load}
       />
     </div>
+  );
+}
+
+// ---------------- Pauta (Meta Ads) ----------------
+type Spend = { ready: boolean; spend: number; currency: string | null; account: string | null; error?: string };
+
+function PautaMetaCard() {
+  const [life, setLife] = useState<Spend | null>(null);
+  const [month, setMonth] = useState<Spend | null>(null);
+
+  useEffect(() => {
+    fetch("/api/admin/finanzas/meta-ads?scope=lifetime").then((r) => (r.ok ? r.json() : null)).then(setLife).catch(() => {});
+    fetch("/api/admin/finanzas/meta-ads").then((r) => (r.ok ? r.json() : null)).then(setMonth).catch(() => {});
+  }, []);
+
+  const ready = life?.ready || month?.ready;
+  const cur = life?.currency || month?.currency;
+  const fmt = (n: number) => (cur && cur !== "ARS" ? `${cur} ${n.toLocaleString("es-AR")}` : formatARS(n));
+
+  return (
+    <section>
+      <div className="flex items-center justify-between">
+        <h2 className="font-display text-lg font-semibold">Pauta (Meta)</h2>
+        {life?.account && <span className="text-xs text-faint">{life.account}{cur ? ` · ${cur}` : ""}</span>}
+      </div>
+
+      {!ready ? (
+        <div className={`mt-3 ${card}`}>
+          <p className="text-sm text-muted">
+            Conectá la cuenta publicitaria de Meta para ver el <strong>gasto real de pauta</strong> acá y en el
+            KPI “Invertido (pauta)” de Leads.
+          </p>
+          <p className="mt-2 text-xs text-faint">
+            Falta configurar <code>META_AD_ACCOUNT_ID</code> y <code>META_ADS_ACCESS_TOKEN</code> (token con
+            permiso <code>ads_read</code>) en Vercel.
+          </p>
+        </div>
+      ) : (
+        <div className="mt-3 grid gap-3 sm:grid-cols-2">
+          <Kpi label="Invertido — este mes" value={fmt(month?.spend ?? 0)} tone="neg" />
+          <Kpi label="Invertido — histórico" value={fmt(life?.spend ?? 0)} tone="neg" />
+          {(life?.error || month?.error) && (
+            <p className="text-xs text-rose-400 sm:col-span-2">Meta API: {life?.error || month?.error}</p>
+          )}
+        </div>
+      )}
+    </section>
   );
 }
 
