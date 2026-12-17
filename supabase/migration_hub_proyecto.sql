@@ -56,3 +56,6 @@ create trigger hub_projects_touch before update on public.hub_projects
 drop trigger if exists hub_project_items_touch on public.hub_project_items;
 create trigger hub_project_items_touch before update on public.hub_project_items
   for each row execute function public.touch_updated_at();
+
+-- Solo el servidor (service role) accede: se quitan los permisos por defecto de los roles del navegador.
+revoke all on public.hub_members, public.hub_projects, public.hub_project_items from anon, authenticated;
