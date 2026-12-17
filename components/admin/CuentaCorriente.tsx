@@ -299,7 +299,7 @@ type CredItem = {
   hasNotes: boolean;
 };
 
-function CredentialsManager({ userId }: { userId: string }) {
+export function CredentialsManager({ userId }: { userId: string }) {
   const [items, setItems] = useState<CredItem[]>([]);
   const [vaultReady, setVaultReady] = useState(true);
   const [open, setOpen] = useState(false);
@@ -428,7 +428,7 @@ function CredentialsManager({ userId }: { userId: string }) {
 // ---------------- Documentos / Contrato ----------------
 type DocItem = { id: string; name: string; type: string | null; size: number; folder: string; created_at: string; url: string | null };
 
-function DocumentsManager({ userId }: { userId: string }) {
+export function DocumentsManager({ userId }: { userId: string }) {
   const [docs, setDocs] = useState<DocItem[]>([]);
   const [folder, setFolder] = useState("Contratos");
   const [busy, setBusy] = useState(false);

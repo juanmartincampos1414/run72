@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 
 type Company = {
   user_id: string;
@@ -39,7 +40,7 @@ export default function AdminHubPage() {
   return (
     <div>
       <h1 className="font-display text-2xl font-semibold tracking-tight">Business Hub — Empresas</h1>
-      <p className="mt-1 text-sm text-muted">Clientes del portal, su score y estado de suscripción.</p>
+      <p className="mt-1 text-sm text-muted">Clientes del portal. Entrá a cada uno para ver y compartir el estado del proyecto, dar accesos y guardar credenciales y documentos.</p>
 
       <div className="mt-6 space-y-2.5">
         {companies === null && <p className="text-sm text-faint">Cargando…</p>}
@@ -50,7 +51,9 @@ export default function AdminHubPage() {
             className="grid items-center gap-3 rounded-2xl border border-line bg-surface/40 p-4 md:grid-cols-[1.6fr_auto_auto]"
           >
             <div className="min-w-0">
-              <p className="truncate text-sm font-medium">{c.company_name || "—"}</p>
+              <Link href={`/admin/hub/${c.user_id}`} className="truncate text-sm font-medium hover:underline">
+                {c.company_name || "Sin nombre"} <span className="text-faint">→</span>
+              </Link>
               <p className="truncate text-xs text-faint">{c.email}</p>
             </div>
             <div className="text-sm tabular-nums">
