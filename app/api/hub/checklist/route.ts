@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { createSupabaseServer } from "@/lib/supabase/server";
 import { getSupabaseAdmin, isSupabaseConfigured } from "@/lib/supabase/admin";
-import { requireActiveHub } from "@/lib/hub-guard";
+import { hubSpace, requireActiveHub } from "@/lib/hub-guard";
 import { HUB_AREAS, STATUS_ORDER, type HubStatus } from "@/lib/hub";
 
 export const dynamic = "force-dynamic";
@@ -23,29 +23,32 @@ export async function GET() {
   if (!user) return NextResponse.json({ error: "No autorizado." }, { status: 401 });
 
   const admin = getSupabaseAdmin();
+  const { spaceId: space, member } = await hubSpace(user.id);
 
-  // Asegurar perfil (idempotente).
-  await admin
-    .from("hub_profiles")
-    .upsert(
-      {
-        user_id: user.id,
-        email: user.email,
-        company_name: (user.user_metadata?.company_name as string) ?? null,
-      },
-      { onConflict: "user_id", ignoreDuplicates: true },
-    );
+  // Asegurar perfil propio (idempotente). Un invitado a un espacio de cliente no crea uno.
+  if (!member) {
+    await admin
+      .from("hub_profiles")
+      .upsert(
+        {
+          user_id: user.id,
+          email: user.email,
+          company_name: (user.user_metadata?.company_name as string) ?? null,
+        },
+        { onConflict: "user_id", ignoreDuplicates: true },
+      );
+  }
 
   const { data: profile } = await admin
     .from("hub_profiles")
     .select("company_name, subscription_status")
-    .eq("user_id", user.id)
+    .eq("user_id", space)
     .maybeSingle();
 
   const { data: rows } = await admin
     .from("hub_checklist")
     .select("item_key, status")
-    .eq("user_id", user.id);
+    .eq("user_id", space);
 
   const statuses: Record<string, HubStatus> = {};
   for (const r of rows ?? []) statuses[r.item_key as string] = r.status as HubStatus;
@@ -58,7 +61,7 @@ export async function POST(req: Request) {
   if (!isSupabaseConfigured()) return NextResponse.json({ error: "No configurado." }, { status: 503 });
   const auth = await requireActiveHub();
   if ("response" in auth) return auth.response;
-  const user = auth.user;
+  const space = auth.spaceId;
 
   const body = await req.json().catch(() => ({}));
   const itemKey = String(body.itemKey ?? "");
@@ -69,7 +72,7 @@ export async function POST(req: Request) {
   const { error } = await getSupabaseAdmin()
     .from("hub_checklist")
     .upsert(
-      { user_id: user.id, item_key: itemKey, status, updated_at: new Date().toISOString() },
+      { user_id: space, item_key: itemKey, status, updated_at: new Date().toISOString() },
       { onConflict: "user_id,item_key" },
     );
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });

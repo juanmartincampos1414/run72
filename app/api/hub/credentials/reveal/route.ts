@@ -18,6 +18,7 @@ export async function POST(req: Request) {
   const auth = await requireActiveHub();
   if ("response" in auth) return auth.response;
   const user = auth.user;
+  const space = auth.spaceId;
   if (!user.email) return NextResponse.json({ error: "No autorizado." }, { status: 401 });
 
   const b = await req.json().catch(() => ({}));
@@ -43,7 +44,7 @@ export async function POST(req: Request) {
     .select("id, user_id, password_enc, notes_enc")
     .eq("id", id)
     .maybeSingle();
-  if (!row || row.user_id !== user.id) return NextResponse.json({ error: "No encontrado." }, { status: 404 });
+  if (!row || row.user_id !== space) return NextResponse.json({ error: "No encontrado." }, { status: 404 });
 
   await logEvent(admin, "hub_credential_viewed", null, { user_id: user.id, id });
   return NextResponse.json({

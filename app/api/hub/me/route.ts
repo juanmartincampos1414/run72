@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { getSupabaseAdmin, isSupabaseConfigured } from "@/lib/supabase/admin";
-import { hubUser } from "@/lib/hub-guard";
+import { hubSpace, hubUser } from "@/lib/hub-guard";
 
 export const dynamic = "force-dynamic";
 
@@ -11,21 +11,24 @@ export async function GET() {
   if (!user) return NextResponse.json({ error: "No autorizado." }, { status: 401 });
 
   const admin = getSupabaseAdmin();
-  await admin
-    .from("hub_profiles")
-    .upsert(
-      {
-        user_id: user.id,
-        email: user.email,
-        company_name: (user.user_metadata?.company_name as string) ?? null,
-      },
-      { onConflict: "user_id", ignoreDuplicates: true },
-    );
+  const { spaceId, member } = await hubSpace(user.id);
+  if (!member) {
+    await admin
+      .from("hub_profiles")
+      .upsert(
+        {
+          user_id: user.id,
+          email: user.email,
+          company_name: (user.user_metadata?.company_name as string) ?? null,
+        },
+        { onConflict: "user_id", ignoreDuplicates: true },
+      );
+  }
 
   const { data } = await admin
     .from("hub_profiles")
     .select("company_name, subscription_status")
-    .eq("user_id", user.id)
+    .eq("user_id", spaceId)
     .maybeSingle();
 
   return NextResponse.json({

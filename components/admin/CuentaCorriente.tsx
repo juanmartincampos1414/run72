@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
+import { HubAccesoAdmin, HubProyectoAdmin } from "./HubProyectoAdmin";
 import { formatARS } from "@/lib/pricing";
 import {
   type AccountWithBalance,
@@ -274,11 +275,13 @@ function CredContractPanel({ account, onChange }: { account: AccountWithBalance;
 
   return (
     <section className="space-y-6">
-      <h2 className="font-display text-lg font-semibold">Credenciales & Contrato</h2>
+      <h2 className="font-display text-lg font-semibold">Business Hub del cliente</h2>
+      <HubProyectoAdmin userId={account.hub_user_id} />
+      <HubAccesoAdmin userId={account.hub_user_id} />
       <CredentialsManager userId={account.hub_user_id} />
       <DocumentsManager userId={account.hub_user_id} />
       <p className="text-xs text-faint">
-        Guardado en el Business Hub del cliente (cifrado). Acceso del cliente: desactivado · se activa cuando quieras.
+        Guardado en el Business Hub del cliente (credenciales cifradas). El cliente ve solo lo que marques como visible y solo si su acceso está activo.
       </p>
     </section>
   );

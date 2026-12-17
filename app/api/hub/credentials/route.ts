@@ -11,12 +11,12 @@ export async function GET() {
   if (!isSupabaseConfigured()) return NextResponse.json({ error: "No configurado." }, { status: 503 });
   const auth = await requireActiveHub();
   if ("response" in auth) return auth.response;
-  const user = auth.user;
+  const space = auth.spaceId;
 
   const { data } = await getSupabaseAdmin()
     .from("hub_credentials")
     .select("id, service_name, username, email, url, password_enc, notes_enc, updated_at")
-    .eq("user_id", user.id)
+    .eq("user_id", space)
     .order("service_name", { ascending: true });
 
   const items = (data ?? []).map((c) => ({
@@ -39,13 +39,14 @@ export async function POST(req: Request) {
   const auth = await requireActiveHub();
   if ("response" in auth) return auth.response;
   const user = auth.user;
+  const space = auth.spaceId;
 
   const b = await req.json().catch(() => ({}));
   if (!b.service_name?.trim()) return NextResponse.json({ error: "El nombre del servicio es obligatorio." }, { status: 400 });
 
   const admin = getSupabaseAdmin();
   const { error } = await admin.from("hub_credentials").insert({
-    user_id: user.id,
+    user_id: space,
     service_name: b.service_name.trim(),
     username: b.username?.trim() || null,
     email: b.email?.trim() || null,
@@ -64,12 +65,13 @@ export async function DELETE(req: Request) {
   const auth = await requireActiveHub();
   if ("response" in auth) return auth.response;
   const user = auth.user;
+  const space = auth.spaceId;
   const id = new URL(req.url).searchParams.get("id");
   if (!id) return NextResponse.json({ error: "Falta id." }, { status: 400 });
 
   const admin = getSupabaseAdmin();
   const { data: row } = await admin.from("hub_credentials").select("id, user_id").eq("id", id).maybeSingle();
-  if (!row || row.user_id !== user.id) return NextResponse.json({ error: "No encontrado." }, { status: 404 });
+  if (!row || row.user_id !== space) return NextResponse.json({ error: "No encontrado." }, { status: 404 });
   await admin.from("hub_credentials").delete().eq("id", id);
   await logEvent(admin, "hub_credential_deleted", null, { user_id: user.id, id });
   return NextResponse.json({ ok: true });

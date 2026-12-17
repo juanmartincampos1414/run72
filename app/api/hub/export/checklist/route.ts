@@ -14,12 +14,12 @@ export async function GET() {
   if (!isSupabaseConfigured()) return NextResponse.json({ error: "No configurado." }, { status: 503 });
   const auth = await requireActiveHub();
   if ("response" in auth) return auth.response;
-  const user = auth.user;
+  const space = auth.spaceId;
 
   const { data } = await getSupabaseAdmin()
     .from("hub_checklist")
     .select("item_key, status")
-    .eq("user_id", user.id);
+    .eq("user_id", space);
 
   const statuses: Record<string, HubStatus> = {};
   for (const r of data ?? []) statuses[r.item_key as string] = r.status as HubStatus;
