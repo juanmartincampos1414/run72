@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { motion } from "framer-motion";
+import { ArrowUpRight, Eye, EyeOff, KeyRound, Plus, StickyNote, Trash2, X } from "lucide-react";
 import { HubShell } from "./HubShell";
 
 type Cred = {
@@ -44,7 +45,7 @@ export function HubCredentials() {
   async function create() {
     setError(null);
     if (!draft.service_name.trim()) {
-      setError("El nombre del servicio es obligatorio.");
+      setError("Falta el nombre del servicio.");
       return;
     }
     const res = await fetch("/api/hub/credentials", {
@@ -75,91 +76,92 @@ export function HubCredentials() {
 
   return (
     <HubShell>
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="font-display text-2xl font-semibold tracking-tight">Credenciales</h1>
-          <p className="mt-1 text-sm text-muted">
-            Tu bóveda privada. Las contraseñas se guardan cifradas y pedimos tu clave de cuenta
-            para mostrarlas.
-          </p>
-        </div>
-        {vaultReady && (
-          <button
-            onClick={() => setAdding((v) => !v)}
-            className="rounded-full bg-white px-4 py-2 text-sm font-medium text-ink"
-          >
-            {adding ? "Cancelar" : "+ Nueva"}
-          </button>
-        )}
-      </div>
-
-      {!vaultReady && (
-        <div className="mt-6 rounded-3xl border border-amber-500/30 bg-amber-500/[0.06] p-6 text-sm text-muted">
-          La bóveda todavía no está habilitada. (Falta configurar <code className="text-fg">HUB_VAULT_KEY</code>.)
-        </div>
-      )}
-
-      {adding && (
-        <div className="mt-5 grid gap-3 rounded-2xl border border-line bg-surface/40 p-5 sm:grid-cols-2">
-          <Field label="Servicio" v={draft.service_name} on={(v) => setDraft({ ...draft, service_name: v })} ph="Ej: Mercado Pago" />
-          <Field label="Usuario" v={draft.username} on={(v) => setDraft({ ...draft, username: v })} />
-          <Field label="Email" v={draft.email} on={(v) => setDraft({ ...draft, email: v })} />
-          <Field label="URL" v={draft.url} on={(v) => setDraft({ ...draft, url: v })} />
-          <Field label="Contraseña" v={draft.password} on={(v) => setDraft({ ...draft, password: v })} type="password" />
-          <Field label="Notas" v={draft.notes} on={(v) => setDraft({ ...draft, notes: v })} />
-          {error && <p className="text-sm text-red-300 sm:col-span-2">{error}</p>}
-          <div className="sm:col-span-2">
-            <button onClick={create} className="rounded-full bg-gradient-to-r from-brand-cyan to-brand-violet px-5 py-2 text-sm font-semibold text-ink">
-              Guardar credencial
-            </button>
+      <div className="flex flex-col gap-8">
+        <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+          <div>
+            <h1 className="font-display text-[28px] font-medium tracking-tight md:text-[36px]">Accesos</h1>
+            <p className="mt-2 max-w-2xl text-[15px] text-muted">
+              Usuarios y contraseñas de los servicios de tu negocio. Se guardan cifradas y para verlas te pedimos tu contraseña
+            </p>
           </div>
-        </div>
-      )}
+          {vaultReady && (
+            <button
+              onClick={() => setAdding((v) => !v)}
+              className={`inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-lg px-4 text-sm font-medium transition-opacity ${adding ? "border border-line-strong text-fg hover:bg-surface" : "bg-fg text-ink hover:opacity-90"}`}
+            >
+              {adding ? <><X size={16} strokeWidth={1.5} /> Cancelar</> : <><Plus size={16} strokeWidth={1.5} /> Agregar acceso</>}
+            </button>
+          )}
+        </header>
 
-      <div className="mt-6">
+        {!vaultReady && (
+          <p className="rounded-xl border border-line bg-surface p-5 text-sm text-muted">
+            Esta sección todavía no está habilitada. Avisanos y la activamos.
+          </p>
+        )}
+
+        {adding && (
+          <div className="grid gap-4 rounded-2xl border border-line-strong bg-surface p-5 sm:grid-cols-2 md:p-6">
+            <Field label="Servicio" v={draft.service_name} on={(v) => setDraft({ ...draft, service_name: v })} ph="Mercado Pago" />
+            <Field label="Usuario" v={draft.username} on={(v) => setDraft({ ...draft, username: v })} />
+            <Field label="Email" v={draft.email} on={(v) => setDraft({ ...draft, email: v })} />
+            <Field label="Dirección web" v={draft.url} on={(v) => setDraft({ ...draft, url: v })} ph="https://" />
+            <Field label="Contraseña" v={draft.password} on={(v) => setDraft({ ...draft, password: v })} type="password" />
+            <Field label="Notas" v={draft.notes} on={(v) => setDraft({ ...draft, notes: v })} />
+            {error && <p className="text-sm text-red-300 sm:col-span-2">{error}</p>}
+            <div className="sm:col-span-2">
+              <button onClick={create} className="h-10 rounded-lg bg-fg px-4 text-sm font-medium text-ink transition-opacity hover:opacity-90">
+                Guardar acceso
+              </button>
+            </div>
+          </div>
+        )}
+
         {loading ? (
-          <p className="py-12 text-center text-sm text-faint">Cargando…</p>
+          <p className="py-16 text-center text-sm text-faint">Cargando…</p>
         ) : creds.length === 0 ? (
-          <div className="rounded-3xl border border-dashed border-line bg-surface/20 py-12 text-center text-sm text-muted">
-            Todavía no guardaste credenciales.
+          <div className="flex flex-col items-center rounded-2xl border border-dashed border-line-strong py-16 text-center">
+            <span className="flex size-12 items-center justify-center rounded-full bg-surface-2 text-muted"><KeyRound size={20} strokeWidth={1.5} /></span>
+            <p className="mt-4 text-[15px]">Todavía no hay accesos guardados</p>
           </div>
         ) : (
-          <ul className="space-y-2">
+          <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
             {creds.map((c) => {
               const shown = revealed[c.id];
               return (
-                <li key={c.id} className="rounded-2xl border border-line bg-surface/40 p-4">
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="min-w-0">
-                      <p className="font-medium tracking-tight">{c.service_name}</p>
-                      <p className="text-xs text-faint">
-                        {[c.username, c.email].filter(Boolean).join(" · ") || "—"}
-                        {c.url ? ` · ${c.url}` : ""}
-                      </p>
+                <li key={c.id} className="flex flex-col rounded-xl border border-line bg-surface p-5">
+                  <div className="flex items-start gap-4">
+                    <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-surface-2 text-sm font-medium ring-1 ring-line" aria-hidden>
+                      {c.service_name.trim().charAt(0).toUpperCase()}
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <p className="text-[15px] font-medium leading-snug">{c.service_name}</p>
+                      <p className="mt-0.5 truncate text-sm text-muted">{[c.username, c.email].filter(Boolean).join(" · ") || "Sin usuario cargado"}</p>
+                      {c.url && (
+                        <a href={/^https?:/.test(c.url) ? c.url : `https://${c.url}`} target="_blank" rel="noopener noreferrer" className="mt-0.5 inline-flex max-w-full items-center gap-1 truncate text-xs text-faint hover:text-fg">
+                          {c.url.replace(/^https?:\/\//, "")} <ArrowUpRight size={12} strokeWidth={1.5} />
+                        </a>
+                      )}
                     </div>
-                    <button onClick={() => remove(c.id)} className="shrink-0 text-xs text-faint hover:text-red-300">
-                      Eliminar
+                    <button onClick={() => remove(c.id)} aria-label={`Eliminar ${c.service_name}`} className="-mr-2 -mt-1 flex size-8 shrink-0 items-center justify-center rounded-lg text-faint transition-colors hover:bg-surface-2 hover:text-red-300">
+                      <Trash2 size={16} strokeWidth={1.5} />
                     </button>
                   </div>
-                  <div className="mt-3 flex items-center gap-3">
-                    <span className="font-mono text-sm text-fg">
-                      {shown ? shown.password || "—" : "••••••••••"}
-                    </span>
-                    {c.hasPassword &&
-                      (shown ? (
-                        <button
-                          onClick={() => setRevealed((r) => { const n = { ...r }; delete n[c.id]; return n; })}
-                          className="text-xs text-muted hover:text-fg"
-                        >
-                          Ocultar
+                  {c.hasPassword && (
+                  <div className="mt-4 flex h-10 items-center justify-between gap-3 rounded-lg bg-ink px-3 ring-1 ring-line">
+                    <span className="truncate font-mono text-sm">{shown ? shown.password || "—" : "••••••••••"}</span>
+                    {(shown ? (
+                        <button onClick={() => setRevealed((r) => { const n = { ...r }; delete n[c.id]; return n; })} aria-label="Ocultar" className="text-muted hover:text-fg">
+                          <EyeOff size={16} strokeWidth={1.5} />
                         </button>
                       ) : (
-                        <button onClick={() => setReveal({ id: c.id })} className="text-xs text-brand-cyan hover:underline">
-                          Mostrar
+                        <button onClick={() => setReveal({ id: c.id })} aria-label="Mostrar contraseña" className="text-muted hover:text-fg">
+                          <Eye size={16} strokeWidth={1.5} />
                         </button>
                       ))}
                   </div>
-                  {shown?.notes && <p className="mt-2 text-xs text-muted">📝 {shown.notes}</p>}
+                  )}
+                  {shown?.notes && <p className="mt-3 flex gap-2 text-sm text-muted"><StickyNote size={16} strokeWidth={1.5} className="mt-0.5 shrink-0" />{shown.notes}</p>}
                 </li>
               );
             })}
@@ -218,10 +220,10 @@ function RevealModal({
         initial={{ opacity: 0, y: 16 }}
         animate={{ opacity: 1, y: 0 }}
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-sm rounded-3xl border border-line bg-ink-soft p-6"
+        className="w-full max-w-sm rounded-2xl border border-line-strong bg-surface p-6"
       >
-        <p className="font-display text-lg font-semibold tracking-tight">Confirmá tu identidad</p>
-        <p className="mt-1 text-sm text-muted">Reingresá la contraseña de tu cuenta para ver esta credencial.</p>
+        <p className="font-display text-lg font-medium tracking-tight">Confirmá que sos vos</p>
+        <p className="mt-1 text-sm text-muted">Escribí la contraseña de tu cuenta para ver este acceso.</p>
         <input
           type="password"
           autoFocus
@@ -229,15 +231,15 @@ function RevealModal({
           onChange={(e) => setPassword(e.target.value)}
           onKeyDown={(e) => e.key === "Enter" && submit()}
           placeholder="Tu contraseña"
-          className="mt-4 h-11 w-full rounded-xl border border-line bg-surface/60 px-4 text-sm outline-none focus:border-brand-blue/60"
+          className="mt-4 h-11 w-full rounded-lg border border-line-strong bg-ink px-3 text-sm outline-none focus:border-accent"
         />
         {error && <p className="mt-2 text-sm text-red-300">{error}</p>}
         <button
           onClick={submit}
           disabled={busy || !password}
-          className="mt-4 w-full rounded-full bg-gradient-to-r from-brand-cyan to-brand-violet py-2.5 text-sm font-semibold text-ink disabled:opacity-50"
+          className="mt-4 h-11 w-full rounded-lg bg-fg text-sm font-medium text-ink transition-opacity hover:opacity-90 disabled:opacity-50"
         >
-          {busy ? "Verificando…" : "Ver credencial"}
+          {busy ? "Verificando…" : "Ver acceso"}
         </button>
       </motion.div>
     </div>
@@ -259,13 +261,13 @@ function Field({
 }) {
   return (
     <label className="flex flex-col gap-1.5">
-      <span className="text-xs text-muted">{label}</span>
+      <span className="text-sm text-muted">{label}</span>
       <input
         type={type ?? "text"}
         value={v}
         placeholder={ph}
         onChange={(e) => on(e.target.value)}
-        className="h-11 rounded-xl border border-line bg-surface/60 px-3 text-sm outline-none focus:border-brand-blue/60"
+        className="h-10 rounded-lg border border-line-strong bg-ink px-3 text-sm outline-none focus:border-accent"
       />
     </label>
   );

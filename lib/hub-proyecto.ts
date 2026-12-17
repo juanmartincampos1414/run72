@@ -83,3 +83,23 @@ export function vistaCliente(p: Project): Project {
     items: p.items.filter((i) => i.shared),
   };
 }
+
+/** El ítem lo resuelve RUN (sola o con otros): "RUN", "RUN + contador"… El resto es del cliente. */
+export function esDeRun(owner: string | null): boolean {
+  return /^\s*RUN\b/i.test(owner ?? "");
+}
+
+/** Primer hito del cronograma que todavía no está listo (el próximo). */
+export function proximoHito(p: Project): ProjectItem | null {
+  return p.items.find((i) => i.section === "cronograma" && i.status !== "listo") ?? null;
+}
+
+/** "refrigeracionpacheco.com/ayuda" a partir de una URL, para mostrarla corta. */
+export function urlCorta(url: string): string {
+  try {
+    const u = new URL(url);
+    return (u.host.replace(/^www\./, "") + u.pathname).replace(/\/$/, "");
+  } catch {
+    return url;
+  }
+}

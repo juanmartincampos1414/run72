@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { HubDashboard } from "@/components/hub/HubDashboard";
+import { HubHome } from "@/components/hub/HubHome";
 
 export const metadata: Metadata = {
   title: "Business Hub — Tu negocio",
@@ -8,5 +8,5 @@ export const metadata: Metadata = {
 };
 
 export default function HubPage() {
-  return <HubDashboard />;
+  return <HubHome />;
 }

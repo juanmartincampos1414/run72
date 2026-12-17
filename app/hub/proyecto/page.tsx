@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { HubProyecto } from "@/components/hub/HubProyecto";
+import { HubProyecto } from "@/components/hub/HubHome";
 
 export const metadata: Metadata = {
   title: "Business Hub — Proyecto",

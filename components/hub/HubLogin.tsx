@@ -59,7 +59,7 @@ export function HubLogin() {
   }
 
   return (
-    <div className="run-warm-tool min-h-screen">
+    <div className="run-hub min-h-screen">
       <header className="border-b border-line">
         <div className="container-x flex items-center justify-between py-4">
           <Link href="/" aria-label="RUN — inicio">
@@ -129,7 +129,7 @@ export function HubLogin() {
             <button
               type="submit"
               disabled={busy}
-              className="mt-1 rounded-full bg-gradient-to-r from-brand-cyan to-brand-violet py-3 text-sm font-semibold text-ink transition-transform hover:scale-[1.01] disabled:pointer-events-none disabled:opacity-50"
+              className="mt-1 h-11 rounded-lg bg-fg text-sm font-medium text-ink transition-opacity hover:opacity-90 disabled:pointer-events-none disabled:opacity-50"
             >
               {busy
                 ? "Procesando…"

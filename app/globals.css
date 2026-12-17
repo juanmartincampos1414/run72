@@ -23,6 +23,10 @@
   --color-brand-blue: #6366f1;
   --color-brand-violet: #a855f7;
 
+  /* Acento único de herramientas (Hub de clientes): lo redefine cada tema */
+  --color-accent: #38bdf8;
+  --color-accent-soft: rgba(56, 189, 248, 0.12);
+
   /* Fonts */
   --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
   --font-display: var(--font-display), var(--font-inter), ui-sans-serif, sans-serif;
@@ -393,6 +397,33 @@
   --color-brand-cyan: #ff6a2a;
   --color-brand-blue: #dc5000;
   --color-brand-violet: #ff8a4c;
+  --color-accent: #ff6a2a;
+  --color-accent-soft: rgba(255, 106, 42, 0.12);
+  min-height: 100vh;
+  background: var(--color-ink);
+  color: var(--color-fg);
+}
+
+/* ------------------------------------------------------------------ *
+ * Business Hub de clientes: neutros grafito apenas cálidos (se usan
+ * horas, el color lo lleva el contenido) y el naranja de RUN como único
+ * acento. Misma familia que .run-warm-tool, con superficies más neutras.
+ * ------------------------------------------------------------------ */
+.run-hub {
+  --color-ink: #0f0d0c;
+  --color-ink-soft: #0b0a09;
+  --color-surface: #171413;
+  --color-surface-2: #1f1b19;
+  --color-line: rgba(255, 240, 225, 0.08);
+  --color-line-strong: rgba(255, 240, 225, 0.14);
+  --color-fg: #f6f0ea;
+  --color-muted: #b4aaa0;
+  --color-faint: #857b72;
+  --color-brand-cyan: #ff6a2a;
+  --color-brand-blue: #dc5000;
+  --color-brand-violet: #ff8a4c;
+  --color-accent: #ff6a2a;
+  --color-accent-soft: rgba(255, 106, 42, 0.12);
   min-height: 100vh;
   background: var(--color-ink);
   color: var(--color-fg);

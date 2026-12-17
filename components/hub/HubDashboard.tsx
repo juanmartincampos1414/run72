@@ -1,22 +1,19 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { motion } from "framer-motion";
+import { ChevronDown, CreditCard, Download, Landmark, Megaphone, MonitorSmartphone, Palette, Receipt, Scale, ShieldCheck, TrendingUp, type LucideIcon } from "lucide-react";
 import { HubShell } from "./HubShell";
-import {
-  HUB_AREAS,
-  STATUS_ORDER,
-  STATUS_LABEL,
-  LEVEL_META,
-  areaProgress,
-  overallScore,
-  levelOf,
-  type HubStatus,
-} from "@/lib/hub";
+import { HUB_AREAS, STATUS_ORDER, STATUS_LABEL, LEVEL_META, areaProgress, overallScore, levelOf, type HubStatus, type Level } from "@/lib/hub";
 
-const ease = [0.16, 1, 0.3, 1] as const;
+const AREA_ICON: Record<string, LucideIcon> = {
+  marca: Palette, legal: Scale, societaria: Landmark, fiscal: Receipt, cobros: CreditCard,
+  marketing: Megaphone, ventas: TrendingUp, tecnologica: MonitorSmartphone, seguridad: ShieldCheck,
+};
+const LEVEL_DOT: Record<Level, string> = { green: "bg-emerald-300", yellow: "bg-amber-200", red: "bg-rose-300" };
+const LEVEL_BAR: Record<Level, string> = { green: "bg-emerald-300/80", yellow: "bg-amber-200/80", red: "bg-rose-300/80" };
 
-export function HubDashboard() {
+/** Chequeo de salud del negocio (va dentro de HubShell). */
+export function SaludContenido() {
   const [statuses, setStatuses] = useState<Record<string, HubStatus>>({});
   const [openArea, setOpenArea] = useState<string | null>(null);
 
@@ -28,7 +25,7 @@ export function HubDashboard() {
   }, []);
 
   const score = useMemo(() => overallScore(statuses), [statuses]);
-  const scoreLevel = levelOf(score);
+  const level = levelOf(score);
 
   function setItem(itemKey: string, status: HubStatus) {
     setStatuses((s) => ({ ...s, [itemKey]: status }));
@@ -40,130 +37,92 @@ export function HubDashboard() {
   }
 
   return (
-    <HubShell>
-      {/* Hero: score general */}
-      <motion.div
-        initial={{ opacity: 0, y: 16 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.5, ease }}
-        className="glass rounded-3xl p-6 sm:p-8"
-      >
-        <div className="flex flex-col items-center gap-6 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <p className="text-sm text-muted">Estado general de tu negocio</p>
-            <div className="mt-1 flex items-end gap-3">
-              <span className="font-display text-5xl font-semibold tabular-nums text-gradient sm:text-6xl">
-                {score}
-              </span>
-              <span className="mb-1.5 text-lg text-muted">/100</span>
-            </div>
-            <p className={`mt-1 text-sm font-medium ${LEVEL_META[scoreLevel].text}`}>
-              {LEVEL_META[scoreLevel].dot} {LEVEL_META[scoreLevel].label}
-            </p>
-          </div>
-          <div className="w-full max-w-xs">
-            <div className="h-2.5 w-full overflow-hidden rounded-full bg-white/[0.06]">
-              <motion.div
-                className={`h-full rounded-full bg-gradient-to-r ${LEVEL_META[scoreLevel].bar}`}
-                animate={{ width: `${score}%` }}
-                transition={{ duration: 0.6, ease }}
-              />
-            </div>
-            <p className="mt-2 text-xs leading-relaxed text-faint">
-              Entrá una vez por semana y resolvé lo que esté en rojo o amarillo. Todo lo
-              importante de tu negocio, en un solo lugar.
-            </p>
-            <a
-              href="/api/hub/export/checklist"
-              className="mt-3 inline-block text-xs font-medium text-brand-cyan hover:underline"
-            >
-              ↓ Exportar checklist (CSV)
-            </a>
-          </div>
-        </div>
-      </motion.div>
+    <div className="flex flex-col gap-8">
+      <header>
+        <h1 className="font-display text-[28px] font-medium tracking-tight md:text-[36px]">Salud del negocio</h1>
+        <p className="mt-2 max-w-2xl text-[15px] text-muted">Lo básico de tu marca, lo legal, los cobros y la seguridad, en un solo lugar. Revisalo una vez por semana.</p>
+      </header>
 
-      {/* Áreas */}
-      <div className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+      <section className="grid gap-6 rounded-2xl border border-line bg-surface p-5 md:grid-cols-[auto_1fr] md:items-center md:gap-10 md:p-8">
+        <div>
+          <p className="text-sm text-muted">Estado general</p>
+          <p className="mt-1 flex items-baseline gap-2">
+            <span className="font-display text-6xl font-medium tabular-nums">{score}</span>
+            <span className="text-lg text-faint">/100</span>
+          </p>
+          <p className="mt-2 flex items-center gap-2 text-sm"><span className={`size-2 rounded-full ${LEVEL_DOT[level]}`} />{LEVEL_META[level].label}</p>
+        </div>
+        <div>
+          <div className="h-2 w-full overflow-hidden rounded-full bg-line-strong">
+            <div className={`h-full rounded-full transition-[width] duration-500 ${LEVEL_BAR[level]}`} style={{ width: `${score}%` }} />
+          </div>
+          <a href="/api/hub/export/checklist" className="mt-4 inline-flex items-center gap-1.5 text-sm text-muted transition-colors hover:text-fg">
+            <Download size={16} strokeWidth={1.5} /> Exportar el checklist
+          </a>
+        </div>
+      </section>
+
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {HUB_AREAS.map((a) => {
           const p = areaProgress(a, statuses);
           const open = openArea === a.key;
+          const Icon = AREA_ICON[a.key] ?? ShieldCheck;
           return (
-            <div
-              key={a.key}
-              className={`rounded-3xl border bg-surface/40 transition-colors ${open ? "border-line-strong sm:col-span-2 lg:col-span-3" : "border-line hover:border-line-strong"}`}
-            >
-              <button
-                type="button"
-                onClick={() => setOpenArea(open ? null : a.key)}
-                className="flex w-full items-center gap-4 p-5 text-left"
-              >
-                <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-white/[0.05] text-xl">
-                  {a.icon}
+            <div key={a.key} className={`rounded-xl border bg-surface transition-colors ${open ? "border-line-strong sm:col-span-2 lg:col-span-3" : "border-line hover:border-line-strong"}`}>
+              <button type="button" onClick={() => setOpenArea(open ? null : a.key)} aria-expanded={open} className="flex w-full items-center gap-4 p-5 text-left">
+                <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-surface-2 text-muted ring-1 ring-line">
+                  <Icon size={18} strokeWidth={1.5} />
                 </span>
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="font-medium tracking-tight">{a.label}</span>
-                    <span className={`text-sm font-semibold tabular-nums ${LEVEL_META[p.level].text}`}>
-                      {p.pct}%
-                    </span>
-                  </div>
-                  <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-white/[0.06]">
-                    <div
-                      className={`h-full rounded-full bg-gradient-to-r ${LEVEL_META[p.level].bar}`}
-                      style={{ width: `${p.pct}%` }}
-                    />
-                  </div>
-                  <p className="mt-2 text-xs text-faint">
-                    {LEVEL_META[p.level].dot} {p.done}/{p.applicable} completados
-                    {p.pendientes > 0 ? ` · ${p.pendientes} pendientes` : ""}
-                  </p>
-                </div>
+                <span className="min-w-0 flex-1">
+                  <span className="flex items-center justify-between gap-2">
+                    <span className="text-[15px] font-medium">{a.label}</span>
+                    <span className="text-sm tabular-nums text-muted">{p.pct}%</span>
+                  </span>
+                  <span className="mt-2 block h-1 w-full overflow-hidden rounded-full bg-line-strong">
+                    <span className={`block h-full rounded-full ${LEVEL_BAR[p.level]}`} style={{ width: `${p.pct}%` }} />
+                  </span>
+                  <span className="mt-2 block text-xs text-faint">
+                    {p.done} de {p.applicable} listos{p.pendientes > 0 ? ` · ${p.pendientes} pendientes` : ""}
+                  </span>
+                </span>
+                <ChevronDown size={16} strokeWidth={1.5} className={`shrink-0 text-faint transition-transform ${open ? "rotate-180" : ""}`} />
               </button>
-
               {open && (
-                <motion.div
-                  initial={{ opacity: 0, height: 0 }}
-                  animate={{ opacity: 1, height: "auto" }}
-                  className="border-t border-line px-5 pb-5 pt-4"
-                >
-                  <div className="grid gap-2 sm:grid-cols-2">
-                    {a.items.map((item) => {
-                      const st = statuses[item.key] ?? "pendiente";
-                      return (
-                        <div
-                          key={item.key}
-                          className="flex items-center justify-between gap-3 rounded-xl border border-line bg-ink/40 px-3 py-2"
+                <div className="grid gap-2 border-t border-line p-5 sm:grid-cols-2">
+                  {a.items.map((item) => {
+                    const st = statuses[item.key] ?? "pendiente";
+                    return (
+                      <label key={item.key} className="flex items-center justify-between gap-3 rounded-lg bg-surface-2 px-3 py-2 ring-1 ring-line">
+                        <span className="min-w-0 flex-1 truncate text-sm">{item.label}</span>
+                        <select
+                          value={st}
+                          onChange={(e) => setItem(item.key, e.target.value as HubStatus)}
+                          className={`shrink-0 rounded-md border border-line bg-ink px-2 py-1 text-xs outline-none focus-visible:border-accent ${stColor(st)}`}
                         >
-                          <span className="min-w-0 flex-1 truncate text-sm">{item.label}</span>
-                          <select
-                            value={st}
-                            onChange={(e) => setItem(item.key, e.target.value as HubStatus)}
-                            className={`shrink-0 rounded-lg border border-line bg-surface px-2 py-1 text-xs outline-none ${stColor(st)}`}
-                          >
-                            {STATUS_ORDER.map((s) => (
-                              <option key={s} value={s} className="bg-ink text-fg">
-                                {STATUS_LABEL[s]}
-                              </option>
-                            ))}
-                          </select>
-                        </div>
-                      );
-                    })}
-                  </div>
-                </motion.div>
+                          {STATUS_ORDER.map((s) => (
+                            <option key={s} value={s} className="bg-ink text-fg">{STATUS_LABEL[s]}</option>
+                          ))}
+                        </select>
+                      </label>
+                    );
+                  })}
+                </div>
               )}
             </div>
           );
         })}
       </div>
-    </HubShell>
+    </div>
   );
+}
+
+export function HubDashboard() {
+  return <HubShell><SaludContenido /></HubShell>;
 }
 
 function stColor(st: HubStatus): string {
   if (st === "completado") return "text-emerald-300";
-  if (st === "en_proceso") return "text-amber-300";
+  if (st === "en_proceso") return "text-amber-200";
   if (st === "no_aplica") return "text-faint";
   return "text-muted";
 }

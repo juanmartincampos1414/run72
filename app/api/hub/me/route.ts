@@ -32,8 +32,18 @@ export async function GET() {
     .eq("user_id", spaceId)
     .maybeSingle();
 
+  // Para el menú: si hay un proyecto en curso y en qué etapa (solo si RUN comparte la etapa).
+  const { data: proj } = await admin
+    .from("hub_projects")
+    .select("stage, share_overview")
+    .eq("space_id", spaceId)
+    .order("created_at", { ascending: true })
+    .limit(1)
+    .maybeSingle();
+
   return NextResponse.json({
     company_name: data?.company_name ?? null,
     subscription_status: data?.subscription_status ?? "suspended",
+    project: proj ? { stage: proj.share_overview ? proj.stage : null } : null,
   });
 }
