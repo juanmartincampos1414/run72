@@ -84,7 +84,8 @@ export async function DELETE(req: Request, ctx: Ctx) {
   const member = new URL(req.url).searchParams.get("member");
   if (!member) return NextResponse.json({ error: "Falta el miembro." }, { status: 400 });
   const admin = getSupabaseAdmin();
-  await admin.from("hub_members").delete().eq("user_id", member).eq("space_id", userId);
+  const { error } = await admin.from("hub_members").delete().eq("user_id", member).eq("space_id", userId);
+  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
   await logEvent(admin, "hub_member_removed", null, { space_id: userId, member, by: auth.user.email });
   return NextResponse.json(await state(userId));
 }

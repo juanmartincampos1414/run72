@@ -27,7 +27,7 @@ export async function GET() {
 
   // Asegurar perfil propio (idempotente). Un invitado a un espacio de cliente no crea uno.
   if (!member) {
-    await admin
+    const { error: upErr } = await admin
       .from("hub_profiles")
       .upsert(
         {
@@ -37,6 +37,7 @@ export async function GET() {
         },
         { onConflict: "user_id", ignoreDuplicates: true },
       );
+    if (upErr) return NextResponse.json({ error: "No se pudo preparar el perfil." }, { status: 500 });
   }
 
   const { data: profile } = await admin
