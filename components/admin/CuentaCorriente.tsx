@@ -2,7 +2,6 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { HubAccesoAdmin, HubProyectoAdmin } from "./HubProyectoAdmin";
 import { formatARS } from "@/lib/pricing";
 import {
   type AccountWithBalance,
@@ -243,8 +242,6 @@ function EditSection({ account, onChange }: { account: AccountWithBalance; onCha
 }
 
 // ---------------- Credenciales & Contrato (Hub) ----------------
-const HUB_FOLDERS = ["Contratos", "Facturas", "Marca", "Legal", "Impuestos", "General"];
-
 function CredContractPanel({ account, onChange }: { account: AccountWithBalance; onChange: () => void }) {
   const [busy, setBusy] = useState(false);
 
@@ -274,227 +271,15 @@ function CredContractPanel({ account, onChange }: { account: AccountWithBalance;
   }
 
   return (
-    <section className="space-y-6">
+    <section>
       <h2 className="font-display text-lg font-semibold">Business Hub del cliente</h2>
-      <HubProyectoAdmin userId={account.hub_user_id} />
-      <HubAccesoAdmin userId={account.hub_user_id} />
-      <CredentialsManager userId={account.hub_user_id} />
-      <DocumentsManager userId={account.hub_user_id} />
-      <p className="text-xs text-faint">
-        Guardado en el Business Hub del cliente (credenciales cifradas). El cliente ve solo lo que marques como visible y solo si su acceso está activo.
-      </p>
+      <Link href={`/admin/hub/${account.hub_user_id}`} className={`mt-3 flex items-center justify-between gap-4 transition-colors hover:border-line-strong ${card}`}>
+        <span>
+          <span className="block font-medium">Abrir su espacio</span>
+          <span className="block text-sm text-muted">Proyecto, personas con acceso, contraseñas y documentos</span>
+        </span>
+        <span className="text-faint" aria-hidden>→</span>
+      </Link>
     </section>
-  );
-}
-
-// ---------------- Credenciales ----------------
-type CredItem = {
-  id: string;
-  service_name: string;
-  username: string | null;
-  email: string | null;
-  url: string | null;
-  updated_at: string;
-  hasPassword: boolean;
-  hasNotes: boolean;
-};
-
-export function CredentialsManager({ userId }: { userId: string }) {
-  const [items, setItems] = useState<CredItem[]>([]);
-  const [vaultReady, setVaultReady] = useState(true);
-  const [open, setOpen] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [form, setForm] = useState({ service_name: "", username: "", email: "", url: "", password: "", notes: "" });
-  const [revealed, setRevealed] = useState<Record<string, { password: string | null; notes: string | null }>>({});
-
-  const load = useCallback(async () => {
-    const r = await fetch(`/api/admin/hub/${userId}/credentials`);
-    if (r.ok) {
-      const j = await r.json();
-      setItems(j.credentials ?? []);
-      setVaultReady(j.vaultReady !== false);
-    }
-  }, [userId]);
-
-  useEffect(() => {
-    load();
-  }, [load]);
-
-  async function add() {
-    if (!form.service_name.trim() || busy) return;
-    setBusy(true);
-    const r = await fetch(`/api/admin/hub/${userId}/credentials`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(form),
-    });
-    setBusy(false);
-    if (r.ok) {
-      setForm({ service_name: "", username: "", email: "", url: "", password: "", notes: "" });
-      setOpen(false);
-      load();
-    }
-  }
-
-  async function reveal(id: string) {
-    if (revealed[id]) {
-      setRevealed((r) => {
-        const n = { ...r };
-        delete n[id];
-        return n;
-      });
-      return;
-    }
-    const r = await fetch(`/api/admin/hub/${userId}/credentials/reveal`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ id }),
-    });
-    if (r.ok) {
-      const j = await r.json();
-      setRevealed((s) => ({ ...s, [id]: j }));
-    }
-  }
-
-  async function remove(id: string) {
-    await fetch(`/api/admin/hub/${userId}/credentials?id=${id}`, { method: "DELETE" });
-    load();
-  }
-
-  return (
-    <div>
-      <div className="flex items-center justify-between">
-        <h3 className="text-sm font-semibold text-muted">Credenciales del proyecto</h3>
-        <button className={btn} onClick={() => setOpen((v) => !v)} disabled={!vaultReady}>
-          {open ? "Cancelar" : "+ Credencial"}
-        </button>
-      </div>
-      {!vaultReady && <p className="mt-2 text-xs text-rose-400">La bóveda no está configurada (falta HUB_VAULT_KEY).</p>}
-
-      {open && (
-        <div className={`mt-3 grid gap-3 ${card} sm:grid-cols-2`}>
-          <input className={input} placeholder="Servicio (ej. Vercel — hosting)" value={form.service_name} onChange={(e) => setForm({ ...form, service_name: e.target.value })} />
-          <input className={input} placeholder="URL" value={form.url} onChange={(e) => setForm({ ...form, url: e.target.value })} />
-          <input className={input} placeholder="Usuario" value={form.username} onChange={(e) => setForm({ ...form, username: e.target.value })} />
-          <input className={input} placeholder="Email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} />
-          <input className={input} type="text" placeholder="Contraseña / token" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} />
-          <input className={input} placeholder="Notas (se cifran)" value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} />
-          <div className="sm:col-span-2">
-            <button className={btn} onClick={add} disabled={busy}>Guardar credencial</button>
-          </div>
-        </div>
-      )}
-
-      <div className="mt-3 space-y-2">
-        {items.length === 0 && <p className="text-sm text-faint">Sin credenciales todavía.</p>}
-        {items.map((c) => (
-          <div key={c.id} className={card}>
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <p className="text-sm font-medium">{c.service_name}</p>
-                <p className="text-xs text-faint">
-                  {[c.username, c.email].filter(Boolean).join(" · ") || "—"}
-                  {c.url && (
-                    <>
-                      {" · "}
-                      <a href={c.url} target="_blank" rel="noreferrer" className="underline hover:text-fg">{c.url}</a>
-                    </>
-                  )}
-                </p>
-              </div>
-              <div className="flex items-center gap-3">
-                {(c.hasPassword || c.hasNotes) && (
-                  <button className="text-xs text-faint hover:text-fg" onClick={() => reveal(c.id)}>
-                    {revealed[c.id] ? "Ocultar" : "Revelar"}
-                  </button>
-                )}
-                <button className="text-xs text-faint hover:text-rose-400" onClick={() => remove(c.id)}>Borrar</button>
-              </div>
-            </div>
-            {!c.hasPassword && <p className="mt-1 text-xs text-amber-400/80">Sin contraseña cargada (pendiente de provisionar)</p>}
-            {revealed[c.id] && (
-              <div className="mt-2 rounded-lg border border-line bg-black/30 p-3 text-xs">
-                {revealed[c.id].password && <p className="font-mono break-all">🔑 {revealed[c.id].password}</p>}
-                {revealed[c.id].notes && <p className="mt-1 whitespace-pre-wrap text-muted">{revealed[c.id].notes}</p>}
-              </div>
-            )}
-          </div>
-        ))}
-      </div>
-    </div>
-  );
-}
-
-// ---------------- Documentos / Contrato ----------------
-type DocItem = { id: string; name: string; type: string | null; size: number; folder: string; created_at: string; url: string | null };
-
-export function DocumentsManager({ userId }: { userId: string }) {
-  const [docs, setDocs] = useState<DocItem[]>([]);
-  const [folder, setFolder] = useState("Contratos");
-  const [busy, setBusy] = useState(false);
-
-  const load = useCallback(async () => {
-    const r = await fetch(`/api/admin/hub/${userId}/documents`);
-    if (r.ok) setDocs((await r.json()).documents ?? []);
-  }, [userId]);
-
-  useEffect(() => {
-    load();
-  }, [load]);
-
-  async function upload(file: File) {
-    setBusy(true);
-    const fd = new FormData();
-    fd.append("file", file);
-    fd.append("folder", folder);
-    const r = await fetch(`/api/admin/hub/${userId}/documents`, { method: "POST", body: fd });
-    setBusy(false);
-    if (r.ok) load();
-    else alert((await r.json().catch(() => ({}))).error ?? "No se pudo subir.");
-  }
-
-  async function remove(id: string) {
-    await fetch(`/api/admin/hub/${userId}/documents?id=${id}`, { method: "DELETE" });
-    load();
-  }
-
-  return (
-    <div>
-      <h3 className="text-sm font-semibold text-muted">Documentos & Contrato</h3>
-      <div className={`mt-3 flex flex-wrap items-center gap-3 ${card}`}>
-        <select className={`${input} w-auto`} value={folder} onChange={(e) => setFolder(e.target.value)}>
-          {HUB_FOLDERS.map((f) => <option key={f} value={f}>{f}</option>)}
-        </select>
-        <label className={`${btn} cursor-pointer`}>
-          {busy ? "Subiendo…" : "Subir documento"}
-          <input
-            type="file"
-            className="hidden"
-            accept=".pdf,.doc,.docx,.xls,.xlsx,.png,.jpg,.jpeg"
-            onChange={(e) => {
-              const f = e.target.files?.[0];
-              if (f) upload(f);
-              e.target.value = "";
-            }}
-          />
-        </label>
-        <span className="text-xs text-faint">PDF, DOCX, XLSX, PNG, JPG · máx 20MB</span>
-      </div>
-
-      <div className="mt-3 space-y-2">
-        {docs.length === 0 && <p className="text-sm text-faint">Sin documentos todavía.</p>}
-        {docs.map((d) => (
-          <div key={d.id} className="flex items-center justify-between rounded-lg border border-line bg-surface/40 px-4 py-2">
-            <div>
-              <p className="text-sm">
-                {d.url ? <a href={d.url} target="_blank" rel="noreferrer" className="underline hover:text-fg">{d.name}</a> : d.name}
-              </p>
-              <p className="text-xs text-faint">{d.folder} · {(d.size / 1024).toFixed(0)} KB</p>
-            </div>
-            <button className="text-xs text-faint hover:text-rose-400" onClick={() => remove(d.id)}>Borrar</button>
-          </div>
-        ))}
-      </div>
-    </div>
   );
 }

@@ -1,32 +1,19 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { Eye, Pencil, UserPlus, X } from "lucide-react";
 import { ProyectoVista } from "@/components/hub/ProyectoVista";
+import { btnBorrar, btnPrincipal, btnSec, Campo, campo, Ventana } from "./HubUi";
 import {
-  ESTADOS,
-  ESTADO_KEYS,
-  ETAPAS,
-  SECCIONES,
-  SECCION_KEYS,
-  vistaCliente,
-  type EstadoItem,
-  type Project,
-  type ProjectItem,
-  type Seccion,
+  ESTADOS, ESTADO_KEYS, ETAPAS, SECCIONES, SECCION_KEYS, vistaCliente,
+  type EstadoItem, type Project, type ProjectItem, type Seccion,
 } from "@/lib/hub-proyecto";
 
-const card = "rounded-2xl border border-line bg-surface/40 p-5";
-const input =
-  "w-full rounded-lg border border-line bg-surface px-3 py-2 text-sm outline-none focus:border-line-strong";
-const btn =
-  "rounded-lg border border-line bg-white/[0.06] px-3 py-2 text-sm font-medium hover:bg-white/[0.1] disabled:opacity-50";
-
-type Draft = Partial<ProjectItem> & { section: Seccion; status: EstadoItem; title: string };
-const nuevo = (section: Seccion): Draft => ({ section, status: "pendiente", title: "", shared: false });
+type Draft = Partial<ProjectItem> & { section: Seccion; status: EstadoItem; title: string; project_id: string };
 
 /**
- * Estado del proyecto del cliente, del lado de RUN: se ve todo y cada ítem decide si lo ve el cliente.
- * "Ver como el cliente" muestra exactamente lo que recibe su Hub.
+ * Proyecto del cliente del lado de RUN: la misma vista que recibe el cliente, con controles para editar
+ * y decidir quién ve cada cosa. "Como lo ve el cliente" muestra exactamente lo que recibe su Hub.
  */
 export function HubProyectoAdmin({ userId }: { userId: string }) {
   const [projects, setProjects] = useState<Project[] | null>(null);
@@ -34,16 +21,19 @@ export function HubProyectoAdmin({ userId }: { userId: string }) {
   const [busy, setBusy] = useState(false);
   const [preview, setPreview] = useState(false);
   const [draft, setDraft] = useState<Draft | null>(null);
+  const [editando, setEditando] = useState<Project | null>(null);
   const [name, setName] = useState("");
+  const cerrar = useCallback(() => {
+    setDraft(null);
+    setEditando(null);
+    setError(null);
+  }, []);
 
-  const load = useCallback(async () => {
-    const r = await fetch(`/api/admin/hub/${userId}/project`);
-    if (r.ok) setProjects((await r.json()).projects);
-  }, [userId]);
   useEffect(() => {
     fetch(`/api/admin/hub/${userId}/project`)
-      .then((r) => (r.ok ? r.json() : { projects: [] }))
-      .then((d) => setProjects(d.projects ?? []));
+      .then((r) => (r.ok ? r.json() : Promise.reject()))
+      .then((d) => setProjects(d.projects ?? []))
+      .catch(() => setError("No se pudo cargar el proyecto. Recargá la página."));
   }, [userId]);
 
   async function act(body: Record<string, unknown>) {
@@ -53,159 +43,154 @@ export function HubProyectoAdmin({ userId }: { userId: string }) {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(body),
-    });
-    const d = await r.json().catch(() => ({}));
+    }).catch(() => null);
+    const d = await r?.json().catch(() => null);
     setBusy(false);
-    if (!r.ok) {
-      setError(d.error ?? "No se pudo guardar.");
+    if (!r?.ok) {
+      setError(d?.error ?? "No sabemos si se guardó. Recargá la página antes de repetir.");
       return false;
     }
-    setProjects(d.projects ?? []);
+    setProjects(d?.projects ?? []);
     return true;
   }
 
-  if (projects === null) return <p className="text-sm text-faint">Cargando estado del proyecto…</p>;
+  if (projects === null) return <p className="text-sm text-faint">{error ?? "Cargando…"}</p>;
 
   if (projects.length === 0) {
     return (
-      <div className={card}>
-        <h3 className="font-semibold">Estado del proyecto</h3>
-        <p className="mt-1 text-sm text-muted">Todavía no hay un proyecto cargado para este cliente.</p>
-        <div className="mt-3 flex gap-2">
-          <input className={input} placeholder="Nombre del proyecto" value={name} onChange={(e) => setName(e.target.value)} />
-          <button className={btn} disabled={busy || !name.trim()} onClick={() => act({ action: "create_project", name })}>
-            Crear
-          </button>
+      <div className="max-w-xl rounded-2xl border border-line bg-surface p-6">
+        <h2 className="font-display text-lg font-medium">Todavía no hay un proyecto</h2>
+        <p className="mt-1 text-sm text-muted">Crealo para mostrarle al cliente en qué etapa está y qué falta.</p>
+        <div className="mt-5 flex gap-2">
+          <input className={campo} placeholder="Nombre del proyecto" aria-label="Nombre del proyecto" value={name} onChange={(e) => setName(e.target.value)} />
+          <button className={btnPrincipal} disabled={busy || !name.trim()} onClick={() => act({ action: "create_project", name })}>Crear</button>
         </div>
-        {error && <p className="mt-2 text-sm text-rose-300">{error}</p>}
+        {error && <p className="mt-3 text-sm text-rose-300">{error}</p>}
       </div>
     );
   }
 
   return (
     <div className="space-y-6">
-      {projects.map((p) => (
-        <div key={p.id} className={`${card} space-y-5`}>
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <h3 className="font-semibold">Estado del proyecto</h3>
-            <label className="flex items-center gap-2 text-sm">
-              <input type="checkbox" checked={preview} onChange={(e) => setPreview(e.target.checked)} /> Ver como el cliente
-            </label>
-          </div>
-
-          {preview ? (
-            <div className="rounded-xl border border-dashed border-line-strong p-4">
-              <ProyectoVista project={vistaCliente(p)} mostrarEtapa={p.share_overview} />
-              {vistaCliente(p).items.length === 0 && !p.share_overview && (
-                <p className="text-sm text-faint">El cliente todavía no ve nada de este proyecto.</p>
-              )}
-            </div>
-          ) : (
-            <>
-              <ProjectForm p={p} busy={busy} onSave={(v) => act({ action: "update_project", id: p.id, ...v })} />
-              {SECCION_KEYS.map((s) => (
-                <section key={s}>
-                  <div className="flex items-center justify-between">
-                    <h4 className="text-sm font-semibold">{SECCIONES[s]}</h4>
-                    <button className="text-xs text-muted hover:text-fg" onClick={() => setDraft({ ...nuevo(s), project_id: p.id })}>
-                      + Agregar
-                    </button>
-                  </div>
-                  <ul className="mt-2 divide-y divide-line rounded-xl border border-line">
-                    {p.items
-                      .filter((i) => i.section === s)
-                      .map((i) => (
-                        <li key={i.id} className="flex items-start gap-3 p-3 text-sm">
-                          <label className="flex shrink-0 items-center gap-1.5 pt-0.5 text-xs" title="Visible para el cliente">
-                            <input
-                              type="checkbox"
-                              checked={i.shared}
-                              disabled={busy}
-                              onChange={(e) => act({ action: "share_item", id: i.id, shared: e.target.checked })}
-                            />
-                            <span className={i.shared ? "text-emerald-300" : "text-faint"}>{i.shared ? "Cliente" : "Solo RUN"}</span>
-                          </label>
-                          <button className="min-w-0 flex-1 text-left" onClick={() => setDraft({ ...i })}>
-                            <span className="font-medium">{i.title}</span>
-                            {i.detail && <span className="block text-xs text-muted">{i.detail}</span>}
-                          </button>
-                          <span className="shrink-0 text-xs text-muted">
-                            {[i.owner, i.when_label, ESTADOS[i.status]].filter(Boolean).join(" · ")}
-                          </span>
-                        </li>
-                      ))}
-                    {p.items.every((i) => i.section !== s) && <li className="p-3 text-xs text-faint">Nada cargado.</li>}
-                  </ul>
-                </section>
-              ))}
-            </>
-          )}
-        </div>
-      ))}
-
-      {draft && (
-        <div className={`${card} space-y-3`}>
-          <h4 className="font-semibold">{draft.id ? "Editar ítem" : "Nuevo ítem"}</h4>
-          <div className="grid gap-3 md:grid-cols-2">
-            <input className={input} placeholder="Título" value={draft.title} onChange={(e) => setDraft({ ...draft, title: e.target.value })} />
-            <select className={input} value={draft.section} onChange={(e) => setDraft({ ...draft, section: e.target.value as Seccion })}>
-              {SECCION_KEYS.map((s) => <option key={s} value={s}>{SECCIONES[s]}</option>)}
-            </select>
-            <input className={input} placeholder="Detalle (opcional)" value={draft.detail ?? ""} onChange={(e) => setDraft({ ...draft, detail: e.target.value })} />
-            <input className={input} placeholder="Responsable (RUN, cliente, contador…)" value={draft.owner ?? ""} onChange={(e) => setDraft({ ...draft, owner: e.target.value })} />
-            <input className={input} placeholder="Cuándo (ej. Vie 18/12)" value={draft.when_label ?? ""} onChange={(e) => setDraft({ ...draft, when_label: e.target.value })} />
-            <input className={input} placeholder="Enlace https:// (opcional)" value={draft.url ?? ""} onChange={(e) => setDraft({ ...draft, url: e.target.value })} />
-            <select className={input} value={draft.status} onChange={(e) => setDraft({ ...draft, status: e.target.value as EstadoItem })}>
-              {ESTADO_KEYS.map((s) => <option key={s} value={s}>{ESTADOS[s]}</option>)}
-            </select>
-            <label className="flex items-center gap-2 text-sm">
-              <input type="checkbox" checked={draft.shared ?? false} onChange={(e) => setDraft({ ...draft, shared: e.target.checked })} /> Visible para el cliente
-            </label>
-          </div>
-          {error && <p className="text-sm text-rose-300">{error}</p>}
-          <div className="flex flex-wrap gap-2">
-            <button
-              className={btn}
-              disabled={busy || !draft.title.trim()}
-              onClick={async () => (await act({ action: "upsert_item", ...draft, project_id: draft.project_id ?? projects[0]?.id })) && setDraft(null)}
-            >
-              Guardar
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="inline-flex rounded-xl border border-line bg-surface p-1" role="group" aria-label="Vista">
+          {[{ v: false, t: "Edición", I: Pencil }, { v: true, t: "Como lo ve el cliente", I: Eye }].map(({ v, t, I }) => (
+            <button key={t} type="button" aria-pressed={preview === v} onClick={() => setPreview(v)} className={`inline-flex h-9 items-center gap-2 rounded-lg px-3 text-sm transition-colors ${preview === v ? "bg-surface-2 text-fg ring-1 ring-line-strong" : "text-muted hover:text-fg"}`}>
+              <I size={16} strokeWidth={1.5} /> {t}
             </button>
-            <button className={btn} onClick={() => setDraft(null)}>Cancelar</button>
-            {draft.id && (
-              <button
-                className={`${btn} ml-auto text-rose-300`}
-                disabled={busy}
-                onClick={async () => (await act({ action: "delete_item", id: draft.id })) && setDraft(null)}
-              >
-                Borrar
-              </button>
-            )}
-          </div>
+          ))}
         </div>
+      </div>
+      {error && !draft && !editando && <p className="text-sm text-rose-300">{error}</p>}
+
+      {projects.map((p) => {
+        const cliente = vistaCliente(p);
+        if (!preview) {
+          return (
+            <ProyectoVista
+              key={p.id}
+              project={p}
+              mostrarEtapa
+              edit={{
+                busy,
+                onEditProject: () => setEditando(p),
+                onEdit: (i) => setDraft({ ...i }),
+                onShare: (i, shared) => act({ action: "share_item", id: i.id, shared }),
+                onAdd: (section) => setDraft({ section, status: "pendiente", title: "", shared: false, project_id: p.id }),
+              }}
+            />
+          );
+        }
+        return cliente.items.length === 0 && !p.share_overview ? (
+          <p key={p.id} className="text-sm text-faint">El cliente todavía no ve nada de este proyecto.</p>
+        ) : (
+          <ProyectoVista key={p.id} project={cliente} mostrarEtapa={p.share_overview} />
+        );
+      })}
+
+      {editando && (
+        <ProyectoForm p={editando} busy={busy} error={error} onClose={cerrar} onSave={async (v) => { if (await act({ action: "update_project", id: editando.id, ...v })) cerrar(); }} />
       )}
-      <button className="text-xs text-faint hover:text-fg" onClick={load}>Actualizar</button>
+      {draft && (
+        <ItemForm
+          inicial={draft}
+          busy={busy}
+          error={error}
+          onClose={cerrar}
+          onSave={async (d) => { if (await act({ action: "upsert_item", ...d })) cerrar(); }}
+          onDelete={async () => { if (await act({ action: "delete_item", id: draft.id })) cerrar(); }}
+        />
+      )}
     </div>
   );
 }
 
-function ProjectForm({ p, busy, onSave }: { p: Project; busy: boolean; onSave: (v: Record<string, unknown>) => void }) {
+function ItemForm({ inicial, busy, error, onClose, onSave, onDelete }: { inicial: Draft; busy: boolean; error: string | null; onClose: () => void; onSave: (d: Draft) => void; onDelete: () => void }) {
+  const [d, setD] = useState(inicial);
+  const [seguro, setSeguro] = useState(false);
+  return (
+    <Ventana titulo={d.id ? "Editar" : `Agregar a ${SECCIONES[d.section].toLowerCase()}`} onClose={onClose}>
+      <form onSubmit={(e) => { e.preventDefault(); onSave(d); }}>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Campo label="Título" ancho><input autoFocus className={campo} value={d.title} onChange={(e) => setD({ ...d, title: e.target.value })} /></Campo>
+          <Campo label="Detalle" ancho><textarea rows={3} className={`${campo} h-auto py-2`} value={d.detail ?? ""} onChange={(e) => setD({ ...d, detail: e.target.value })} /></Campo>
+          <Campo label="Quién lo hace"><input className={campo} placeholder="RUN, Mónica, contador" value={d.owner ?? ""} onChange={(e) => setD({ ...d, owner: e.target.value })} /></Campo>
+          <Campo label="Cuándo"><input className={campo} placeholder="Vie 18/12" value={d.when_label ?? ""} onChange={(e) => setD({ ...d, when_label: e.target.value })} /></Campo>
+          <Campo label="Estado">
+            <select className={campo} value={d.status} onChange={(e) => setD({ ...d, status: e.target.value as EstadoItem })}>
+              {ESTADO_KEYS.map((s) => <option key={s} value={s} className="bg-ink">{ESTADOS[s]}</option>)}
+            </select>
+          </Campo>
+          <Campo label="Sección">
+            <select className={campo} value={d.section} onChange={(e) => setD({ ...d, section: e.target.value as Seccion })}>
+              {SECCION_KEYS.map((s) => <option key={s} value={s} className="bg-ink">{SECCIONES[s]}</option>)}
+            </select>
+          </Campo>
+          <Campo label="Enlace" ancho><input className={campo} placeholder="https://" value={d.url ?? ""} onChange={(e) => setD({ ...d, url: e.target.value })} /></Campo>
+          <label className="flex items-center gap-2 text-sm sm:col-span-2">
+            <input type="checkbox" className="size-4 accent-[var(--color-accent)]" checked={d.shared ?? false} onChange={(e) => setD({ ...d, shared: e.target.checked })} /> Lo ve el cliente
+          </label>
+        </div>
+        {error && <p className="mt-4 text-sm text-rose-300">{error}</p>}
+        <div className="mt-6 flex flex-wrap items-center gap-2">
+          {d.id && (
+            <button type="button" className={`${btnBorrar} mr-auto`} disabled={busy} onClick={() => (seguro ? onDelete() : setSeguro(true))}>
+              {seguro ? "Sí, borrar" : "Borrar"}
+            </button>
+          )}
+          <button type="button" className={`${btnSec} ${d.id ? "" : "ml-auto"}`} onClick={onClose}>Cancelar</button>
+          <button className={btnPrincipal} disabled={busy || !d.title.trim()}>{busy ? "Guardando…" : "Guardar"}</button>
+        </div>
+      </form>
+    </Ventana>
+  );
+}
+
+function ProyectoForm({ p, busy, error, onClose, onSave }: { p: Project; busy: boolean; error: string | null; onClose: () => void; onSave: (v: Record<string, unknown>) => void }) {
   const [v, setV] = useState({ name: p.name, stage: p.stage, headline: p.headline ?? "", summary: p.summary ?? "", share_overview: p.share_overview });
   return (
-    <div className="grid gap-3 md:grid-cols-2">
-      <input className={input} value={v.name} onChange={(e) => setV({ ...v, name: e.target.value })} aria-label="Nombre del proyecto" />
-      <select className={input} value={v.stage} onChange={(e) => setV({ ...v, stage: Number(e.target.value) })} aria-label="Etapa">
-        {ETAPAS.map((e, i) => <option key={e} value={i + 1}>{i + 1}. {e}</option>)}
-      </select>
-      <input className={`${input} md:col-span-2`} placeholder="Titular (la conclusión en una frase)" value={v.headline} onChange={(e) => setV({ ...v, headline: e.target.value })} />
-      <textarea className={`${input} md:col-span-2`} rows={3} placeholder="Resumen" value={v.summary} onChange={(e) => setV({ ...v, summary: e.target.value })} />
-      <label className="flex items-center gap-2 text-sm">
-        <input type="checkbox" checked={v.share_overview} onChange={(e) => setV({ ...v, share_overview: e.target.checked })} /> El cliente ve la etapa, el titular y el resumen
-      </label>
-      <div className="md:text-right">
-        <button className={btn} disabled={busy} onClick={() => onSave(v)}>Guardar proyecto</button>
-      </div>
-    </div>
+    <Ventana titulo="Etapa y resumen" onClose={onClose}>
+      <form onSubmit={(e) => { e.preventDefault(); onSave(v); }}>
+        <div className="grid gap-4">
+          <Campo label="Etapa">
+            <select className={campo} value={v.stage} onChange={(e) => setV({ ...v, stage: Number(e.target.value) })}>
+              {ETAPAS.map((e, i) => <option key={e} value={i + 1} className="bg-ink">{i + 1}. {e}</option>)}
+            </select>
+          </Campo>
+          <Campo label="Nombre del proyecto"><input className={campo} value={v.name} onChange={(e) => setV({ ...v, name: e.target.value })} /></Campo>
+          <Campo label="Titular, la conclusión en una frase"><input className={campo} value={v.headline} onChange={(e) => setV({ ...v, headline: e.target.value })} /></Campo>
+          <Campo label="Resumen"><textarea rows={4} className={`${campo} h-auto py-2`} value={v.summary} onChange={(e) => setV({ ...v, summary: e.target.value })} /></Campo>
+          <label className="flex items-center gap-2 text-sm">
+            <input type="checkbox" className="size-4 accent-[var(--color-accent)]" checked={v.share_overview} onChange={(e) => setV({ ...v, share_overview: e.target.checked })} /> El cliente ve la etapa, el titular y el resumen
+          </label>
+        </div>
+        {error && <p className="mt-4 text-sm text-rose-300">{error}</p>}
+        <div className="mt-6 flex justify-end gap-2">
+          <button type="button" className={btnSec} onClick={onClose}>Cancelar</button>
+          <button className={btnPrincipal} disabled={busy || !v.name.trim()}>{busy ? "Guardando…" : "Guardar"}</button>
+        </div>
+      </form>
+    </Ventana>
   );
 }
 
@@ -217,7 +202,10 @@ export function HubAccesoAdmin({ userId }: { userId: string }) {
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    fetch(`/api/admin/hub/${userId}/members`).then((r) => (r.ok ? r.json() : null)).then(setS);
+    fetch(`/api/admin/hub/${userId}/members`)
+      .then((r) => (r.ok ? r.json() : Promise.reject()))
+      .then(setS)
+      .catch(() => setMsg("No se pudo cargar. Recargá la página."));
   }, [userId]);
 
   async function call(method: string, body?: unknown, q = "") {
@@ -227,47 +215,55 @@ export function HubAccesoAdmin({ userId }: { userId: string }) {
       method,
       headers: body ? { "Content-Type": "application/json" } : undefined,
       body: body ? JSON.stringify(body) : undefined,
-    });
-    const d = await r.json().catch(() => ({}));
+    }).catch(() => null);
+    const d = await r?.json().catch(() => null);
     setBusy(false);
-    if (!r.ok) return setMsg(d.error ?? "No se pudo.");
+    if (!r?.ok || !d) {
+      setMsg(d?.error ?? "No sabemos si se aplicó. Recargá la página antes de repetir.");
+      return false;
+    }
     setS(d);
     if (d.invited !== undefined) setMsg(d.invited ? "Invitación enviada por email." : "Ya tenía cuenta: quedó asociada a este cliente.");
+    return true;
   }
 
-  if (!s) return null;
+  if (!s) return <p className="text-sm text-faint">{msg ?? "Cargando…"}</p>;
   const active = s.status === "active";
   return (
-    <div className={`${card} space-y-3`}>
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h3 className="font-semibold">Acceso del cliente al Hub</h3>
-        <button className={btn} disabled={busy} onClick={() => call("POST", { action: "set_access", active: !active })}>
-          {active ? "Desactivar acceso" : "Activar acceso"}
-        </button>
-      </div>
-      <p className="text-sm text-muted">
-        {active
-          ? "Activo: las personas de abajo entran a run72.app/hub y ven solo lo que marcaste para el cliente."
-          : "Desactivado: nadie del cliente puede entrar todavía."}
-      </p>
-      <ul className="space-y-1 text-sm">
-        {s.members.map((m) => (
-          <li key={m.user_id} className="flex items-center justify-between gap-2">
-            <span>{m.email}</span>
-            <button className="text-xs text-rose-300" disabled={busy} onClick={() => call("DELETE", undefined, `?member=${m.user_id}`)}>
-              Quitar
-            </button>
-          </li>
-        ))}
-        {s.members.length === 0 && <li className="text-faint">Sin personas invitadas.</li>}
-      </ul>
-      <div className="flex gap-2">
-        <input className={input} type="email" placeholder="email@cliente.com" value={email} onChange={(e) => setEmail(e.target.value)} />
-        <button className={btn} disabled={busy || !email.includes("@")} onClick={() => call("POST", { email }).then(() => setEmail(""))}>
-          Invitar
-        </button>
-      </div>
-      {msg && <p className="text-sm text-muted">{msg}</p>}
+    <div className="max-w-2xl space-y-4">
+      <section className="flex flex-col gap-4 rounded-2xl border border-line bg-surface p-5 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <h2 className="flex items-center gap-2 font-medium">
+            <span className={`size-2 rounded-full ${active ? "bg-emerald-300" : "bg-faint"}`} aria-hidden /> {active ? "Hub abierto" : "Hub cerrado"}
+          </h2>
+          <p className="mt-1 text-sm text-muted">{active ? "Las personas invitadas entran en run72.app/hub" : "Nadie del cliente puede entrar"}</p>
+        </div>
+        <button className={btnSec} disabled={busy} onClick={() => call("POST", { action: "set_access", active: !active })}>{active ? "Cerrar" : "Abrir"}</button>
+      </section>
+
+      <section className="rounded-2xl border border-line bg-surface p-5">
+        <h2 className="font-medium">Personas</h2>
+        {s.members.length === 0 ? (
+          <p className="mt-2 text-sm text-muted">Todavía no invitaste a nadie.</p>
+        ) : (
+          <ul className="mt-3 divide-y divide-line">
+            {s.members.map((m) => (
+              <li key={m.user_id} className="flex items-center gap-3 py-2.5">
+                <span className="flex size-8 items-center justify-center rounded-full bg-surface-2 text-xs font-medium ring-1 ring-line-strong" aria-hidden>{(m.email ?? "?").charAt(0).toUpperCase()}</span>
+                <span className="min-w-0 flex-1 truncate text-sm">{m.email}</span>
+                <button aria-label={`Quitar a ${m.email}`} title="Quitar" disabled={busy} onClick={() => window.confirm(`¿Quitarle el acceso a ${m.email}?`) && call("DELETE", undefined, `?member=${m.user_id}`)} className="flex size-9 items-center justify-center rounded-lg text-muted hover:bg-surface-2 hover:text-rose-300">
+                  <X size={16} strokeWidth={1.5} />
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+        <form className="mt-4 flex flex-col gap-2 sm:flex-row" onSubmit={async (e) => { e.preventDefault(); if (await call("POST", { email })) setEmail(""); }}>
+          <input className={campo} type="email" required placeholder="email@cliente.com" aria-label="Email a invitar" value={email} onChange={(e) => setEmail(e.target.value)} />
+          <button className={btnPrincipal} disabled={busy || !email.includes("@")}><UserPlus size={16} strokeWidth={1.5} /> Invitar</button>
+        </form>
+        {msg && <p className="mt-3 text-sm text-muted" role="status">{msg}</p>}
+      </section>
     </div>
   );
 }

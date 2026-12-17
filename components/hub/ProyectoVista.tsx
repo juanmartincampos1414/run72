@@ -1,12 +1,21 @@
-import { ArrowUpRight, BookOpen, Check, Clock, Globe, LogIn, Loader, OctagonAlert, type LucideIcon } from "lucide-react";
+import { ArrowUpRight, BookOpen, Check, Clock, Eye, EyeOff, Globe, LogIn, Loader, OctagonAlert, Pencil, Plus, type LucideIcon } from "lucide-react";
 import { StagePin } from "./StagePin";
 import { ETAPAS, ESTADOS, esDeRun, proximoHito, urlCorta, type EstadoItem, type Project, type ProjectItem } from "@/lib/hub-proyecto";
+
+/** Controles de RUN sobre la misma vista. Sin esto (el cliente), no se dibuja ninguno. */
+export type EditCtl = {
+  busy: boolean;
+  onEditProject: () => void;
+  onEdit: (i: ProjectItem) => void;
+  onShare: (i: ProjectItem, shared: boolean) => void;
+  onAdd: (s: ProjectItem["section"]) => void;
+};
 
 /**
  * Estado de un proyecto. La usa el cliente (con lo compartido) y RUN (vista previa "como el cliente").
  * No decide qué se ve: recibe el proyecto ya filtrado. `mostrarEtapa` = RUN comparte etapa, titular y resumen.
  */
-export function ProyectoVista({ project, mostrarEtapa }: { project: Project; mostrarEtapa: boolean }) {
+export function ProyectoVista({ project, mostrarEtapa, edit }: { project: Project; mostrarEtapa: boolean; edit?: EditCtl }) {
   const of = (s: ProjectItem["section"]) => project.items.filter((i) => i.section === s);
   const pendientes = of("pendiente");
   const deCliente = pendientes.filter((i) => !esDeRun(i.owner));
@@ -17,11 +26,19 @@ export function ProyectoVista({ project, mostrarEtapa }: { project: Project; mos
   const decisiones = of("decision");
   const costos = of("costo");
   const hito = proximoHito(project);
+  const faltan = deCliente.filter((i) => i.status !== "listo");
 
   return (
     <article className="flex flex-col gap-10">
       <header>
-        <p className="text-sm text-muted">{project.name}</p>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <p className="text-sm text-muted">{project.name}</p>
+          {edit && (
+            <button type="button" onClick={edit.onEditProject} className="inline-flex h-9 items-center gap-2 rounded-lg border border-line-strong px-3 text-sm transition-colors hover:bg-surface-2">
+              <Pencil size={16} strokeWidth={1.5} /> Editar etapa y resumen
+            </button>
+          )}
+        </div>
         <h1 className="mt-2 max-w-3xl font-display text-[28px] font-medium leading-[1.15] tracking-tight md:text-[40px]">
           {mostrarEtapa && project.headline ? project.headline : "Estado de tu proyecto"}
         </h1>
@@ -32,22 +49,25 @@ export function ProyectoVista({ project, mostrarEtapa }: { project: Project; mos
 
       {mostrarEtapa && <HojaDeRuta stage={project.stage} hito={hito} />}
 
-      {(deCliente.length > 0 || deRun.length > 0) && (
+      {(edit || deCliente.length > 0 || deRun.length > 0) && (
         <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]">
           <section className="rounded-2xl border border-line bg-surface p-5 md:p-6" aria-labelledby="pv-vos">
             <div className="flex items-baseline justify-between gap-3">
-              <h2 id="pv-vos" className="font-display text-xl font-medium tracking-tight">Lo que necesitamos de vos</h2>
-              {deCliente.length > 0 && <span className="text-sm tabular-nums text-faint">{deCliente.length} pendientes</span>}
+              <h2 id="pv-vos" className="font-display text-xl font-medium tracking-tight">{edit ? "Lo que necesitamos del cliente" : "Lo que necesitamos de vos"}</h2>
+              <span className="flex items-baseline gap-3">
+                {faltan.length > 0 && <span className="text-sm tabular-nums text-faint">{faltan.length} {faltan.length === 1 ? "pendiente" : "pendientes"}</span>}
+                {edit && <Agregar onClick={() => edit.onAdd("pendiente")} />}
+              </span>
             </div>
             {deCliente.length === 0 ? (
               <p className="mt-5 flex items-center gap-2 text-sm text-muted">
-                <Check size={16} strokeWidth={1.5} className="text-emerald-300" /> Por ahora no necesitamos nada de vos
+                <Check size={16} strokeWidth={1.5} className="text-emerald-300" /> {edit ? "Nada pendiente del cliente" : "Por ahora no necesitamos nada de vos"}
               </p>
             ) : (
               <ol className="mt-5 flex flex-col gap-3">
                 {deCliente.map((i, n) => (
                   <li key={i.id} className="grid grid-cols-[24px_1fr] gap-4 rounded-xl bg-surface-2 p-4 ring-1 ring-line">
-                    <StagePin n={n + 1} state="next" />
+                    {i.status === "listo" ? <Check size={18} strokeWidth={1.75} className="mx-auto mt-0.5 text-emerald-300" aria-label="Listo" /> : <StagePin n={n + 1} state="next" />}
                     <div className="min-w-0">
                       <p className="text-[15px] font-medium leading-snug">{i.title}</p>
                       {i.detail && <p className="mt-1 text-sm leading-relaxed text-muted">{i.detail}</p>}
@@ -55,6 +75,7 @@ export function ProyectoVista({ project, mostrarEtapa }: { project: Project; mos
                         {i.owner && <Persona nombre={i.owner} />}
                         {i.when_label && <span className="flex items-center gap-1.5 text-xs text-muted"><Clock size={14} strokeWidth={1.5} />{i.when_label}</span>}
                         {i.url && <Abrir url={i.url} />}
+                        {edit && <Controles i={i} edit={edit} />}
                       </div>
                     </div>
                   </li>
@@ -80,6 +101,7 @@ export function ProyectoVista({ project, mostrarEtapa }: { project: Project; mos
                     {(i.owner || i.when_label) && (
                       <p className="mt-2 text-xs text-faint">{[i.owner, i.when_label].filter(Boolean).join(" · ")}</p>
                     )}
+                    {edit && <div className="mt-2 flex"><Controles i={i} edit={edit} /></div>}
                   </li>
                 ))}
               </ul>
@@ -88,9 +110,9 @@ export function ProyectoVista({ project, mostrarEtapa }: { project: Project; mos
         </div>
       )}
 
-      {estado.length > 0 && (
+      {(edit || estado.length > 0) && (
         <section aria-labelledby="pv-estado">
-          <h2 id="pv-estado" className="font-display text-xl font-medium tracking-tight">Cómo está hoy</h2>
+          <Titulo id="pv-estado" onAdd={edit && (() => edit.onAdd("estado"))}>Cómo está hoy</Titulo>
           <ul className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
             {estado.map((i) => (
               <li key={i.id} className="flex flex-col rounded-xl border border-line bg-surface p-4 md:p-5">
@@ -104,15 +126,16 @@ export function ProyectoVista({ project, mostrarEtapa }: { project: Project; mos
                 </div>
                 <p className="mt-2 text-[15px] font-medium leading-snug">{i.title}</p>
                 {i.detail && <p className="mt-1 text-sm leading-relaxed text-muted">{i.detail}</p>}
+                {edit && <div className="mt-auto flex pt-3"><Controles i={i} edit={edit} /></div>}
               </li>
             ))}
           </ul>
         </section>
       )}
 
-      {crono.length > 0 && (
+      {(edit || crono.length > 0) && (
         <section className="rounded-2xl border border-line bg-surface p-5 md:p-6" aria-labelledby="pv-crono">
-          <h2 id="pv-crono" className="font-display text-xl font-medium tracking-tight">Cronograma</h2>
+          <Titulo id="pv-crono" onAdd={edit && (() => edit.onAdd("cronograma"))}>Cronograma</Titulo>
           <ol className="mt-6">
             {crono.map((i, n) => {
               const st = i.status === "listo" ? "done" : i.id === hito?.id ? "now" : "next";
@@ -130,6 +153,7 @@ export function ProyectoVista({ project, mostrarEtapa }: { project: Project; mos
                     <p className={`text-[15px] leading-snug ${st === "now" ? "font-medium" : ""}`}>{i.title}</p>
                     {i.detail && <p className="mt-1 text-sm text-muted">{i.detail}</p>}
                     {i.owner && <p className="mt-1 text-xs text-faint">{i.owner}</p>}
+                    {edit && <div className="mt-2 flex"><Controles i={i} edit={edit} /></div>}
                   </div>
                 </li>
               );
@@ -138,9 +162,9 @@ export function ProyectoVista({ project, mostrarEtapa }: { project: Project; mos
         </section>
       )}
 
-      {enlaces.length > 0 && (
+      {(edit || enlaces.length > 0) && (
         <section aria-labelledby="pv-enlaces">
-          <h2 id="pv-enlaces" className="font-display text-xl font-medium tracking-tight">Enlaces</h2>
+          <Titulo id="pv-enlaces" onAdd={edit && (() => edit.onAdd("enlace"))}>Enlaces</Titulo>
           <ul className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {enlaces.map((i) => {
               const Icon = iconoEnlace(i);
@@ -165,6 +189,7 @@ export function ProyectoVista({ project, mostrarEtapa }: { project: Project; mos
                   ) : (
                     <div className="flex items-center gap-4 rounded-xl border border-line bg-surface p-4">{inner}</div>
                   )}
+                  {edit && <div className="mt-2 flex px-1"><Controles i={i} edit={edit} /></div>}
                 </li>
               );
             })}
@@ -172,15 +197,17 @@ export function ProyectoVista({ project, mostrarEtapa }: { project: Project; mos
         </section>
       )}
 
-      {[["Decisiones", decisiones], ["Costos", costos]].map(([t, list]) =>
-        (list as ProjectItem[]).length > 0 ? (
-          <section key={t as string} className="rounded-2xl border border-line bg-surface p-5 md:p-6">
-            <h2 className="font-display text-xl font-medium tracking-tight">{t as string}</h2>
+      {([["Decisiones", "decision", decisiones], ["Costos", "costo", costos]] as const).map(([t, key, list]) =>
+        edit || list.length > 0 ? (
+          <section key={key} className="rounded-2xl border border-line bg-surface p-5 md:p-6">
+            <Titulo onAdd={edit && (() => edit.onAdd(key))}>{t}</Titulo>
+            {list.length === 0 && <p className="mt-2 text-sm text-faint">Nada cargado</p>}
             <ul className="mt-4 flex flex-col divide-y divide-line">
-              {(list as ProjectItem[]).map((i) => (
+              {list.map((i) => (
                 <li key={i.id} className="py-3 first:pt-0 last:pb-0">
                   <p className="text-[15px]">{i.title}</p>
                   {i.detail && <p className="mt-0.5 text-sm text-muted">{i.detail}</p>}
+                  {edit && <div className="mt-2 flex"><Controles i={i} edit={edit} /></div>}
                 </li>
               ))}
             </ul>
@@ -190,6 +217,46 @@ export function ProyectoVista({ project, mostrarEtapa }: { project: Project; mos
 
       <p className="text-xs text-faint">Actualizado el {new Date(project.updated_at).toLocaleDateString("es-AR")}</p>
     </article>
+  );
+}
+
+function Titulo({ id, children, onAdd }: { id?: string; children: React.ReactNode; onAdd?: () => void }) {
+  return (
+    <div className="flex items-baseline justify-between gap-3">
+      <h2 id={id} className="font-display text-xl font-medium tracking-tight">{children}</h2>
+      {onAdd && <Agregar onClick={onAdd} />}
+    </div>
+  );
+}
+
+function Agregar({ onClick }: { onClick: () => void }) {
+  return (
+    <button type="button" onClick={onClick} className="inline-flex items-center gap-1 text-sm text-muted transition-colors hover:text-fg">
+      <Plus size={16} strokeWidth={1.5} className="self-center" /> Agregar
+    </button>
+  );
+}
+
+/** Quién ve el ítem (se cambia con un clic) y editar. Solo del lado de RUN. */
+function Controles({ i, edit }: { i: ProjectItem; edit: EditCtl }) {
+  const Icon = i.shared ? Eye : EyeOff;
+  return (
+    <span className="flex items-center gap-1">
+      <button
+        type="button"
+        disabled={edit.busy}
+        aria-pressed={i.shared}
+        aria-label={i.shared ? `Lo ve el cliente: ${i.title}` : `Solo RUN: ${i.title}`}
+        title={i.shared ? "Lo ve el cliente. Clic para ocultarlo" : "Solo lo ve RUN. Clic para mostrárselo al cliente"}
+        onClick={() => edit.onShare(i, !i.shared)}
+        className={`-ml-2 inline-flex h-8 items-center gap-1.5 rounded-lg px-2 text-xs transition-colors hover:bg-surface-2 disabled:opacity-50 ${i.shared ? "text-muted" : "text-accent"}`}
+      >
+        <Icon size={16} strokeWidth={1.5} /> {!i.shared && "Solo RUN"}
+      </button>
+      <button type="button" title="Editar" aria-label={`Editar ${i.title}`} onClick={() => edit.onEdit(i)} className="inline-flex h-8 items-center gap-1.5 rounded-lg px-2 text-xs text-muted transition-colors hover:bg-surface-2 hover:text-fg">
+        <Pencil size={16} strokeWidth={1.5} />
+      </button>
+    </span>
   );
 }
 
