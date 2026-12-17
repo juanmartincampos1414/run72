@@ -15,6 +15,8 @@ const HQ_ZONE_URL = process.env.HQ_ZONE_URL ?? "https://hq-demo-one.vercel.app";
 const CERCA_ZONE_URL = process.env.CERCA_ZONE_URL ?? "https://cerca-demo-nine.vercel.app";
 // Refrigeración Pacheco (lead Mónica) — sistema de gestión + web nueva, app Next aparte (basePath /projects/pacheco), estado en el navegador.
 const PACHECO_ZONE_URL = process.env.PACHECO_ZONE_URL ?? "https://pacheco-demo-two.vercel.app";
+// Plan B Arquitectura (lead Omar Manso) — alquileres + consorcio Las Marías, app Next aparte (basePath /projects/planb), estado en el navegador.
+const PLANB_ZONE_URL = process.env.PLANB_ZONE_URL ?? "https://planb-demo-wheat.vercel.app";
 // Bariloche (propuesta privada de Juan, búsqueda de socio) — sitio estático aparte (prefijo /projects/bariloche). Sin tarjeta en el hub.
 const BARILOCHE_ZONE_URL = process.env.BARILOCHE_ZONE_URL ?? "https://bariloche-demo.vercel.app";
 // Amelia (presentación privada para socio inversor de un restaurante en Playa Bonita) — sitio estático aparte (prefijo /projects/amelia). Sin tarjeta en el hub.
@@ -47,6 +49,9 @@ const nextConfig: NextConfig = {
       // Refrigeración Pacheco — la zona sirve con basePath /projects/pacheco.
       { source: "/projects/pacheco", destination: `${PACHECO_ZONE_URL}/projects/pacheco` },
       { source: "/projects/pacheco/:path*", destination: `${PACHECO_ZONE_URL}/projects/pacheco/:path*` },
+      // Plan B — la zona sirve con basePath /projects/planb.
+      { source: "/projects/planb", destination: `${PLANB_ZONE_URL}/projects/planb` },
+      { source: "/projects/planb/:path*", destination: `${PLANB_ZONE_URL}/projects/planb/:path*` },
       // Bariloche — la zona sirve con prefijo /projects/bariloche (sin tarjeta en el hub: link privado).
       { source: "/projects/bariloche", destination: `${BARILOCHE_ZONE_URL}/projects/bariloche` },
       { source: "/projects/bariloche/:path*", destination: `${BARILOCHE_ZONE_URL}/projects/bariloche/:path*` },

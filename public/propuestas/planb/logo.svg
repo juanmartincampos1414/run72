@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240">
+  <rect width="240" height="240" fill="#ffffff"/>
+  <path d="M14 222 V8 L150 98" fill="none" stroke="#787677" stroke-width="9" stroke-linecap="square"/>
+  <rect x="176" y="136" width="56" height="96" fill="#af9831"/>
+  <text x="34" y="222" font-family="Arial Narrow, Roboto Condensed, Helvetica, Arial, sans-serif" font-stretch="condensed" font-weight="700" font-size="64" fill="#787677" letter-spacing="-1">PLAN</text>
+  <text x="185" y="222" font-family="Arial Narrow, Roboto Condensed, Helvetica, Arial, sans-serif" font-stretch="condensed" font-weight="700" font-size="64" fill="#ffffff">B</text>
+</svg>
