@@ -21,7 +21,7 @@ rules:
       category: security
       cwe: "CWE-522: Insufficiently Protected Credentials"
       confidence: HIGH
-    pattern-regex: '(?s)\A\s*["'']use client["''].*?^import\s+(?!type\b)[^;]*?from\s+["'']@/lib/(supabase/(admin|server)|admin/|crypto|mercadopago|email|activation|preview-gen|hub-guard|audit|storage|rate-limit|config)["'']'
+    pattern-regex: '(?s)\A\s*["'']use client["''].*?^import\s+(?!type\b)[^;]*?from\s+["'']@/lib/(supabase/(admin|server)|admin/|crypto|mercadopago|email|activation|preview-gen|hub-guard|audit|storage|rate-limit|config|acuerdos|legal/acuerdo-pdf)["'']'
 
   # ── 2. Variables de entorno de servidor en el navegador ──────────────────────
   - id: run72-env-no-publico-en-cliente

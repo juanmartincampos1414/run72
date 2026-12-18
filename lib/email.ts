@@ -13,6 +13,8 @@ export async function sendEmail(opts: {
   text?: string;
   replyTo?: string;
   from?: string;
+  /** Adjuntos en base64. */
+  attachments?: { filename: string; content: string }[];
 }): Promise<boolean> {
   const apiKey = process.env.RESEND_API_KEY;
   if (!apiKey) return false;
@@ -31,6 +33,7 @@ export async function sendEmail(opts: {
         subject: opts.subject,
         html: opts.html,
         ...(opts.text ? { text: opts.text } : {}),
+        ...(opts.attachments ? { attachments: opts.attachments } : {}),
         ...(opts.replyTo ? { reply_to: opts.replyTo } : {}),
       }),
     });

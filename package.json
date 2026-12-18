@@ -11,7 +11,9 @@
     "semgrep": "bash scripts/semgrep.sh scan --config .semgrep/run72.yml --config p/secrets --config p/typescript --config p/react --config p/nextjs --config p/owasp-top-ten app/ components/ lib/ middleware.ts",
     "semgrep:arch": "bash scripts/semgrep.sh scan --metrics=off --config .semgrep/run72.yml app/ components/ lib/ middleware.ts",
     "semgrep:sec": "bash scripts/semgrep.sh scan --config p/secrets --config p/typescript --config p/react --config p/nextjs --config p/owasp-top-ten app/ components/ lib/ middleware.ts",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test": "node --test tests/acuerdo.test.ts",
+    "test:acuerdos": "node --test tests/acuerdos-firma.test.mjs"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.105.0",
@@ -24,6 +26,7 @@
     "lucide-react": "^1.94.0",
     "mammoth": "^1.13.0",
     "next": "^16.2.9",
+    "pdf-lib": "1.17.1",
     "react": "^19.2.7",
     "react-dom": "^19.2.7",
     "three": "^0.169.0"

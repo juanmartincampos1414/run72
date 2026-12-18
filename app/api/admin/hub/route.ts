@@ -90,6 +90,17 @@ export async function DELETE(req: Request) {
     return NextResponse.json({ error: "El nombre no coincide. No se borró nada." }, { status: 400 });
   }
 
+  // Lo enviado a firmar o firmado es un registro: no se borra, y la empresa tampoco.
+  const { data: acuerdos, error: acErr } = await admin.from("hub_agreements").select("id, status").eq("space_id", userId);
+  if (acErr) return NextResponse.json({ error: acErr.message }, { status: 500 });
+  if ((acuerdos ?? []).some((a) => a.status !== "borrador")) {
+    return NextResponse.json({ error: "Esta empresa tiene acuerdos enviados o firmados y hay que conservarlos. Podés suspender su acceso. No se borró nada." }, { status: 409 });
+  }
+  for (const a of acuerdos ?? []) {
+    const { data: r, error } = await admin.rpc("hub_agreement_delete", { p_id: a.id, p_space: userId });
+    if (error || r !== "ok") return NextResponse.json({ error: "No se pudo borrar un acuerdo en borrador. No se borró la empresa." }, { status: 500 });
+  }
+
   const { data: docs, error: dErr } = await admin.from("hub_documents").select("path").eq("user_id", userId);
   if (dErr) return NextResponse.json({ error: dErr.message }, { status: 500 });
 

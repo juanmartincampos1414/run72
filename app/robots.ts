@@ -9,7 +9,7 @@ export default function robots(): MetadataRoute.Robots {
       // /mapa/ejemplo es público; el resto de /mapa/ son privados.
       allow: ["/", "/mapa/ejemplo"],
       // robots no sustituye autenticación; solo evita indexar rutas no públicas.
-      disallow: ["/admin", "/hub", "/pago", "/cotizar", "/proyecto/", "/mapa/", "/api/"],
+      disallow: ["/admin", "/hub", "/pago", "/cotizar", "/proyecto/", "/mapa/", "/api/", "/firmar/"],
     },
     sitemap: `${BASE}/sitemap.xml`,
   };

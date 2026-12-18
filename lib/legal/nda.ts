@@ -6,25 +6,10 @@
  * Mutuo: protege la información del cliente (su negocio, contenido, alumnos,
  * clientes, números) y la de RUN (propuesta, precios, código y demos).
  *
- * Datos legales de RUN: completarlos acá UNA vez y quedan para todos los NDA.
- * Si un campo está vacío, el documento deja una línea en blanco para
- * completar a mano al firmar.
+ * Los datos legales de RUN salen de lib/legal/run.ts. Si un campo está vacío, el documento
+ * deja una línea en blanco para completar a mano al firmar.
  */
-export const RUN_LEGAL = {
-  /** Nombre comercial. */
-  marca: "RUN",
-  /** Razón social o titular (persona humana o jurídica). */
-  titular: "JMC Group S.A.",
-  /** CUIT / CUIL del titular. */
-  cuit: "30-71603301-1",
-  /** Domicilio legal. */
-  domicilio: "",
-  /** Ciudad cuyos tribunales ordinarios son competentes. */
-  jurisdiccion: "",
-  /** Persona que firma por RUN. */
-  firmante: "",
-  email: process.env.NEXT_PUBLIC_CONTACT_EMAIL || "hola@run72.app",
-} as const;
+import { RUN_LEGAL } from "./run";
 
 /** Años que siguen vigentes las obligaciones después de terminar la relación. */
 export const NDA_ANIOS_VIGENCIA = 3;

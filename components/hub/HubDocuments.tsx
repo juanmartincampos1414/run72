@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { ArrowUpRight, FileText, Trash2, Upload } from "lucide-react";
+import { ArrowUpRight, FileText, PenLine, Trash2, Upload } from "lucide-react";
 import { HubShell } from "./HubShell";
 import { HUB_FOLDERS } from "@/lib/hub";
 
@@ -15,7 +15,10 @@ type Doc = {
   url: string | null;
 };
 
+type AcuerdoCliente = { id: string; title: string; status: "enviado" | "firmado"; sent_at: string; signed_at: string | null; firmantes: { name: string; signed_at: string | null }[]; firmar: string | null };
+
 export function HubDocuments() {
+  const [acuerdos, setAcuerdos] = useState<AcuerdoCliente[]>([]);
   const [docs, setDocs] = useState<Doc[]>([]);
   const [loading, setLoading] = useState(true);
   const [folder, setFolder] = useState<string>("Todos");
@@ -35,6 +38,10 @@ export function HubDocuments() {
   }
   useEffect(() => {
     load();
+    fetch("/api/hub/agreements")
+      .then((r) => (r.ok ? r.json() : Promise.reject()))
+      .then((d) => setAcuerdos(d.acuerdos))
+      .catch(() => setError("No pudimos cargar tus acuerdos. Recargá la página."));
   }, []);
 
   async function upload(file: File) {
@@ -86,6 +93,32 @@ export function HubDocuments() {
             />
           </label>
         </header>
+
+        {acuerdos.length > 0 && (
+          <section aria-label="Acuerdos" className="grid gap-3">
+            {acuerdos.map((a) => {
+              const faltan = a.firmantes.filter((f) => !f.signed_at).map((f) => f.name);
+              return (
+                <article key={a.id} className={`flex flex-wrap items-center justify-between gap-4 rounded-xl border bg-surface p-5 ${a.firmar ? "border-accent" : "border-line"}`}>
+                  <div className="min-w-0">
+                    <h2 className="text-[15px] font-medium">{a.title}</h2>
+                    <p className="mt-1 text-sm text-muted">
+                      {a.status === "firmado" ? `Firmado por todos el ${new Date(a.signed_at!).toLocaleDateString("es-AR")}` : `Falta que firme: ${faltan.join(", ")}`}
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    <a href={`/api/hub/agreements/pdf?id=${a.id}`} target="_blank" rel="noopener noreferrer" className="inline-flex h-10 items-center gap-1.5 rounded-lg border border-line-strong px-4 text-sm font-medium transition-colors hover:bg-surface-2">
+                      Abrir <ArrowUpRight size={14} strokeWidth={1.5} />
+                    </a>
+                    {a.firmar && (
+                      <a href={a.firmar} className="inline-flex h-10 items-center gap-2 rounded-lg bg-fg px-4 text-sm font-medium text-ink transition-opacity hover:opacity-90"><PenLine size={16} strokeWidth={1.5} /> Leer y firmar</a>
+                    )}
+                  </div>
+                </article>
+              );
+            })}
+          </section>
+        )}
 
         <div className="-mx-5 overflow-x-auto px-5 md:mx-0 md:px-0">
           <div className="inline-flex gap-1 rounded-xl border border-line bg-surface p-1" role="tablist" aria-label="Carpetas">

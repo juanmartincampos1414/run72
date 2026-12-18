@@ -2,8 +2,9 @@
 
 import { use, useEffect, useState } from "react";
 import Link from "next/link";
-import { ArrowLeft, FileText, KeyRound, Map, Users } from "lucide-react";
+import { ArrowLeft, FileText, KeyRound, Map, PenLine, Users } from "lucide-react";
 import { HubAccesoAdmin, HubProyectoAdmin } from "@/components/admin/HubProyectoAdmin";
+import { AcuerdosManager } from "@/components/admin/AcuerdosAdmin";
 import { CredentialsManager, DocumentsManager } from "@/components/admin/HubArchivosAdmin";
 
 type Company = { user_id: string; company_name: string | null; email: string | null };
@@ -12,6 +13,7 @@ const TABS = [
   { k: "proyecto", t: "Proyecto", I: Map, C: HubProyectoAdmin },
   { k: "personas", t: "Quién entra", I: Users, C: HubAccesoAdmin },
   { k: "accesos", t: "Accesos guardados", I: KeyRound, C: CredentialsManager },
+  { k: "acuerdos", t: "Acuerdos", I: PenLine, C: AcuerdosManager },
   { k: "documentos", t: "Documentos", I: FileText, C: DocumentsManager },
 ] as const;
 

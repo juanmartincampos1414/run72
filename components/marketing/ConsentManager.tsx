@@ -1,6 +1,7 @@
 "use client";
 
 import Script from "next/script";
+import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 
 // Gestor de consentimiento (§14.2). Categorías: Necesarias (siempre),
@@ -26,6 +27,7 @@ function read(): Consent | null {
 }
 
 export function ConsentManager() {
+  const pathname = usePathname();
   const [consent, setConsent] = useState<Consent | null>(null);
   const [open, setOpen] = useState(false);
   const [analytics, setAnalytics] = useState(false);
@@ -53,6 +55,9 @@ export function ConsentManager() {
     setConsent(c);
     setOpen(false);
   };
+
+  // En la firma de acuerdos no hay analítica ni pixel: la dirección es un link personal y no puede salir a terceros.
+  if (pathname.startsWith("/firmar/")) return null;
 
   const showBanner = ready && (!consent || open);
   const pixelOn = !!consent?.marketing;

@@ -2,7 +2,8 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { getSupabaseAdmin, isSupabaseConfigured } from "@/lib/supabase/admin";
 import { findLeadByHandle } from "@/lib/lead-slug";
-import { buildNda, RUN_LEGAL } from "@/lib/legal/nda";
+import { buildNda } from "@/lib/legal/nda";
+import { RUN_LEGAL } from "@/lib/legal/run";
 import { PrintButton } from "@/components/legal/PrintButton";
 
 export const dynamic = "force-dynamic";
