@@ -183,9 +183,8 @@ export async function pdfFirmado(original: Uint8Array, d: { id: string; sha: str
   h.texto([{ t: "Huella del documento firmado (SHA-256): ", b: true }, { t: d.sha }], { size: 8.5, align: "izq", despues: 8 });
 
   for (const f of d.firmas) {
-    h.lugar(108);
+    h.lugar(140);
     const y0 = h.y;
-    h.page.drawRectangle({ x: X, y: y0 - 98, width: ANCHO, height: 98, borderColor: LINEA, borderWidth: 0.6 });
     h.y -= 10;
     const o = { x: X + 10, ancho: ANCHO - 190, align: "izq" as const, size: 8.5, despues: 1 };
     h.texto([{ t: f.name, b: true }], { ...o, size: 10.5, despues: 2 });
@@ -195,6 +194,8 @@ export async function pdfFirmado(original: Uint8Array, d: { id: string; sha: str
     h.texto([{ t: `Firmó el ${fechaHora(f.signed_at)}` }], o);
     h.texto([{ t: `IP ${escribible(f.ip ?? "sin dato")}` }], o);
     h.texto([{ t: escribible(f.user_agent ?? "").slice(0, 130) }], { ...o, size: 6.5, color: GRIS });
+    const alto = Math.max(98, y0 - h.y + 8);
+    h.page.drawRectangle({ x: X, y: y0 - alto, width: ANCHO, height: alto, borderColor: LINEA, borderWidth: 0.6 });
     const cx = X + ANCHO - 170;
     if (f.signature) {
       const img = await doc.embedPng(f.signature);
@@ -206,7 +207,7 @@ export async function pdfFirmado(original: Uint8Array, d: { id: string; sha: str
       h.page.drawText(f.name, { x: cx + (160 - medir(it, f.name, size)) / 2, y: y0 - 56, size, font: it, color: NEGRO });
     }
     h.page.drawLine({ start: { x: cx, y: y0 - 84 }, end: { x: cx + 160, y: y0 - 84 }, thickness: 0.6, color: GRIS });
-    h.y = y0 - 106;
+    h.y = y0 - alto - 10;
   }
 
   h.texto([{ t: "Al firmar, cada persona declaró: ", b: true }, { t: `“${d.conformidad}”` }], { size: 8.5, despues: 4 });
